@@ -1,0 +1,20 @@
+:root {
+  color-scheme: light;
+  color: #202522;
+  background: #f5f6f3;
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+body { margin: 0; }
+.catalog { width: min(60rem, calc(100% - 2.5rem)); margin: 0 auto; padding: clamp(2rem, 8vw, 5rem) 0; }
+h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.2; }
+h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+.empty, .projects a { margin: 0; padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid #dce0d8; border-radius: 0.75rem; background: #fff; }
+.empty, .meta { color: #566158; }
+.projects { list-style: none; margin: 0; padding: 0; }
+.projects li + li { margin-top: 0.75rem; }
+.projects a { display: block; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.projects a:hover { border-color: #829184; }
+.projects a:focus-visible { outline: 2px solid #3c624d; outline-offset: 3px; }
+.projects p { margin: 0.5rem 0 0; }
+.meta { font-size: 0.875rem; }
