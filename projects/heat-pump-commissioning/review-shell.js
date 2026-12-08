@@ -160,5 +160,5 @@
     if (message?.type === 'review:state') openPage(message.page, message.state, false);
   });
   openPage(routes.has(design.initialPage) ? design.initialPage : pages[0].id, undefined, false);
-  preview.src = './screens/preview.html?v=pixso-bg32';
+  preview.src = './screens/preview.html?v=pump-position33';
 })();
