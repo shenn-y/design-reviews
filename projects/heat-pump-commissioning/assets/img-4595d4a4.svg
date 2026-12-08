@@ -1,0 +1,9 @@
+<svg viewBox="0 0 311 64" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="311.000000" height="64.000000" fill="none" customFrame="#000000">
+	<defs>
+		<linearGradient id="paint_linear_0" x1="155.5" x2="155.5" y1="0" y2="64" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(255,255,255)" offset="0.0978771448" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="1" />
+		</linearGradient>
+	</defs>
+	<rect id="矩形 3846" width="311.000000" height="64.000000" x="0.000000" y="0.000000" fill="url(#paint_linear_0)" />
+</svg>

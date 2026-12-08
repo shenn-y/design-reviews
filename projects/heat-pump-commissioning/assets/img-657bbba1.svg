@@ -1,0 +1,16 @@
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24.000000" height="24.000000" fill="none" customFrame="#000000">
+	<defs>
+		<clipPath id="clipPath_195">
+			<rect width="16.000000" height="16.000000" x="4.000000" y="4.000000" fill="rgb(255,255,255)" />
+		</clipPath>
+	</defs>
+	<g id="组合 3058">
+		<circle id="步骤底色 · Schedule" cx="12" cy="12" r="12" fill="rgb(20,30,61)" />
+		<g id="Icon / scan" customFrame="url(#clipPath_195)">
+			<rect id="Icon / scan" width="16.000000" height="16.000000" x="4.000000" y="4.000000" />
+			<g id="组合 2">
+				<path id="矢量 93" d="M9.33366 6.66663L8.66699 6.66663C7.56242 6.66663 6.66699 7.56206 6.66699 8.66663L6.66699 9.33329M14.667 6.66663L15.3337 6.66663C16.4382 6.66663 17.3337 7.56206 17.3337 8.66663L17.3337 9.33329M6.66699 14.6666L6.66699 15.3333C6.66699 16.4379 7.56242 17.3333 8.66699 17.3333L9.33366 17.3333M17.3337 14.6666L17.3337 15.3333C17.3337 16.4379 16.4382 17.3333 15.3337 17.3333L14.667 17.3333M7.33366 12L16.667 12" fill-rule="nonzero" stroke="rgb(255,255,255)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.512500" />
+			</g>
+		</g>
+	</g>
+</svg>

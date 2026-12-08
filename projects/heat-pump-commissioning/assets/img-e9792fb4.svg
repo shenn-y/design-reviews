@@ -1,0 +1,19 @@
+<svg viewBox="0 0 62.4746 21.0977" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="62.474609" height="21.097656" fill="none" customFrame="#000000">
+	<defs>
+		<g id="pixso_custom_effect_11">
+			<effect visibility="visible" effectType="gaussianBlur" stdDeviation="5.8934164" />
+		</g>
+		<filter id="filter_11" width="62.474609" height="21.097656" x="0.000000" y="0.000000" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_11)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+			<feGaussianBlur stdDeviation="1.96447217" result="effect_layerBlur_1" />
+		</filter>
+		<radialGradient id="paint_radial_1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-34.5736,-4.55968,25.3253,-192.028,31.2375,10.5487)">
+			<stop stop-color="rgb(142,196,249)" offset="0" stop-opacity="1" />
+			<stop stop-color="rgb(218,238,255)" offset="1" stop-opacity="0" />
+		</radialGradient>
+	</defs>
+	<g opacity="0.300000012" filter="url(#filter_11)">
+		<ellipse id="yy" rx="25.344826" ry="4.655172" cx="31.2374039" cy="10.548727" fill="url(#paint_radial_1)" />
+	</g>
+</svg>

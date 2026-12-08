@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>热泵首次安装登记 · 放大预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { color-scheme: light; background: #f4f5f2; }
+    body { margin: 0; color: #202820; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+    header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 56px; padding: 8px clamp(12px, 3vw, 40px); background: #fff; border-bottom: 1px solid #e0e2dc; }
+    h1 { margin: 0; font-size: 16px; line-height: 1.35; }
+    .tools, .levels { display: inline-flex; align-items: center; gap: 6px; }
+    .levels { gap: 2px; padding: 3px; border-radius: 9px; background: #f1f2ef; }
+    button { appearance: none; border: 0; border-radius: 6px; background: transparent; color: #4b544a; font: inherit; font-size: 13px; font-weight: 600; padding: 5px 10px; cursor: pointer; }
+    button[aria-pressed="true"] { color: white; background: #27332a; }
+    button:focus-visible { outline: 2px solid #55694f; outline-offset: 1px; }
+    #fit { color: #50584e; font-size: 12px; }
+    main { display: flex; justify-content: center; }
+    iframe { display: block; border: 0; background: #fff; box-shadow: 0 0 0 1px #e0e2dc; }
+    @media(max-width: 560px) {
+      header { min-height: 48px; gap: 4px 8px; padding: 6px 10px; }
+      h1 { font-size: 14px; }
+      button { padding: 5px 7px; }
+      .tools { flex-wrap: wrap; }
+    }
+  </style>
+  <script src="./design-data.js?v=record-submit27"></script>
+</head>
+<body>
+  <header>
+    <h1 id="label">放大预览</h1>
+    <div class="tools">
+      <span id="fit" role="status" hidden></span>
+      <button type="button" id="demo-fill" disabled>演示填充本页</button>
+      <div class="levels" role="group" aria-label="预览缩放比例">
+        <button type="button" value="1" aria-pressed="false">100%</button>
+        <button type="button" value="1.5" aria-pressed="true">150%</button>
+        <button type="button" value="2" aria-pressed="false">200%</button>
+      </div>
+    </div>
+  </header>
+  <main><iframe title="热泵首次安装登记交互预览"></iframe></main>
+  <script>
+    (() => {
+      const design = window.heatDesign;
+      const params = new URLSearchParams(location.search);
+      const screenWidth = Number(design.screenWidth) || 375;
+      const labels = new Map();
+      design.pages.forEach(page => {
+        labels.set(page.id, page.title);
+        for (const state of page.states || []) labels.set(state.id, state.label || page.title);
+      });
+      let page = labels.has(params.get('page')) ? params.get('page') : design.initialPage;
+      let zoom = 1.5;
+      const header = document.querySelector('header');
+      const stage = document.querySelector('main');
+      const preview = document.querySelector('iframe');
+      const fit = document.querySelector('#fit');
+      const demoButton=document.querySelector('#demo-fill');
+      let demoPage='';
+      demoButton.onclick=()=>preview.contentWindow.postMessage({type:'review:demo-fill',page},location.protocol==='file:'?'*':location.origin);
+      const label = document.querySelector('#label');
+      function size() {
+        const width = Math.min(stage.clientWidth, screenWidth * zoom);
+        const ratio = width / screenWidth;
+        const fitText = ratio < zoom - 0.01 ? '适配 ' + Math.round(ratio * 100) + '%' : '';
+        fit.hidden = !fitText;
+        fit.textContent = fitText;
+        preview.style.width = width + 'px';
+        // Short displays can scroll the outer document while the app retains its own scroll area.
+        const height = Math.max(window.innerHeight - header.offsetHeight, Math.ceil(460 * ratio));
+        preview.style.height = height + 'px';
+      }
+      function updateLabel() {
+        label.textContent = labels.get(page) || '放大预览';
+        document.title = label.textContent + ' · 放大预览';
+      }
+      const buttons = document.querySelectorAll('.levels button');
+      for (const button of buttons) button.addEventListener('click', () => {
+        zoom = Number(button.value);
+        for (const option of buttons) option.setAttribute('aria-pressed', String(button === option));
+        size();
+      });
+      window.addEventListener('message', event => {
+        if (event.source !== preview.contentWindow || (location.protocol !== 'file:' && event.origin !== location.origin)) return;
+        if(event.data?.type==='review:demo-state'){
+          demoPage=event.data.available?event.data.page:'';
+          demoButton.disabled=demoPage!==page;
+        }
+        if (!['review:navigate', 'review:state'].includes(event.data?.type) || !labels.has(event.data.page)) return;
+        page = event.data.page;
+        demoButton.disabled=demoPage!==page;
+        updateLabel();
+        if (location.protocol !== 'file:') {
+          const url = new URL(location.href);
+          url.searchParams.set('page', page);
+          history.replaceState(null, '', url);
+        }
+      });
+      window.addEventListener('resize', size);
+      updateLabel();
+      size();
+      preview.src = './screens/preview.html?v=finish-back30&page=' + encodeURIComponent(page);
+    })();
+  </script>
+</body>
+</html>

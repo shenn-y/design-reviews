@@ -1,0 +1,24 @@
+<svg viewBox="0 0 323 55" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="323.000000" height="55.000000" fill="none" customFrame="#000000">
+	<defs>
+		<linearGradient id="paint_linear_5" x1="0.5" x2="0.5" y1="0" y2="320" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(20,30,61)" offset="0.0229007639" stop-opacity="0" />
+			<stop stop-color="rgb(20,30,61)" offset="0.175572515" stop-opacity="0.706896544" />
+			<stop stop-color="rgb(20,30,61)" offset="0.610686958" stop-opacity="1" />
+			<stop stop-color="rgb(20,30,61)" offset="0.801526725" stop-opacity="0.856321871" />
+			<stop stop-color="rgb(20,30,61)" offset="1" stop-opacity="0" />
+		</linearGradient>
+		<linearGradient id="paint_linear_6" x1="0.5" x2="0.5" y1="0" y2="320" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(20,30,61)" offset="0.0229007639" stop-opacity="0" />
+			<stop stop-color="rgb(20,30,61)" offset="0.175572515" stop-opacity="0.706896544" />
+			<stop stop-color="rgb(20,30,61)" offset="0.610686958" stop-opacity="1" />
+			<stop stop-color="rgb(20,30,61)" offset="0.801526725" stop-opacity="0.856321871" />
+			<stop stop-color="rgb(20,30,61)" offset="1" stop-opacity="0" />
+		</linearGradient>
+	</defs>
+	<g id="Line">
+		<rect id="Line" width="1.000000" height="320.000000" x="0.000000" y="0.000000" fill="url(#paint_linear_5)" fill-opacity="0.100000001" transform="matrix(0,-1,1,0,3,55)" />
+		<rect id="Line" width="0.000000" height="319.000000" x="0.500000" y="0.500000" stroke="rgb(151,151,151)" stroke-opacity="0" stroke-width="1.000000" transform="matrix(0,-1,1,0,3,55)" />
+		<rect id="Line" width="1.000000" height="320.000000" x="0.000000" y="0.000000" fill="url(#paint_linear_6)" fill-opacity="0.100000001" transform="matrix(0,-1,1,0,0,1)" />
+		<rect id="Line" width="0.000000" height="319.000000" x="0.500000" y="0.500000" stroke="rgb(151,151,151)" stroke-opacity="0" stroke-width="1.000000" transform="matrix(0,-1,1,0,0,1)" />
+	</g>
+</svg>
