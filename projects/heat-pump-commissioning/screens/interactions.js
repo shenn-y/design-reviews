@@ -11,14 +11,14 @@
   let viewedRecord=window.recordViews.demoHistory[0], historyQuery='', viewedGroup='Installation site';
   const checkTemplates=window.recordViews.checkTemplates;
   const groupTemplates=Array.from(checkTemplates.keys());
-  const hubs=[P.hub,'26804:1454','26804:3515','26807:146873','26807:148387','installation-complete'];
-  const hubStage={...Object.fromEntries(hubs.map((id,i)=>[id,i])), '26804:3301':1,'26804:3742':2,'26807:147093':3,'26807:148600':4};
+  const hubs=[P.hub,'26804:1454','26804:3515','26807:146873','26807:148387'];
+  const hubStage={...Object.fromEntries(hubs.map((id,i)=>[id,i])), '26804:3301':1,'26804:3742':2,'26807:147093':3,'26807:148600':4, 'installation-complete':4};
   const sourceDialogs = new Map([
     [R.qr,P.sn], [R.group,R.site], [R.follow,R.review], ...groupTemplates.map(id=>[id,P.list]), [P.outTip, P.equipment], [P.inTip, P.equipment], [P.info, P.list], [P.passChoice, P.list],
     [P.issueChoice, P.list], [P.pass, P.list], [P.issue, P.list], [P.cables, P.electrical], [P.follow, P.review]
   ]);
-  const steps=[P.siteAddress,P.sys,P.check,P.photos,P.review];
-  const labels=['Device & Personnel','System Setup','On-site Checks','Photo Evidence','Review & Submit'];
+  const steps=[P.siteAddress,P.sys,P.check,P.photos];
+  const labels=['Device & Personnel','System Setup','On-site Checks','Photo Evidence'];
   const groups=[
     ['Installation site','Outdoor unit clearances','Indoor service clearance','Refrigerant safety zone'],
     ['Electrical safety','Breaker, RCD & cables','Earthing test','Wiring & external loads'],
@@ -131,8 +131,7 @@
       activeKey=key;
     }
     value.sn=sn;
-    const first=steps.findIndex((_,i)=>!done.has(i));
-    go(hubs[first<0?5:first]);
+    go(progressBoard());
   }
   function complete(i) {
     done.add(i);
@@ -140,9 +139,8 @@
     go(progressBoard(), false);
   }
   function progressBoard() {
-    let next = 0;
-    while (done.has(next)) next++;
-    return hubs[next];
+    const first=steps.findIndex((_,i)=>!done.has(i));
+    return first<0?hubs.at(-1):hubs[first];
   }
   function dismissSource() {
     const target = window.heatRenderer.backdrop?.id || sourceDialogs.get(ctx.id);
@@ -449,7 +447,7 @@
     const mask='linear-gradient(to bottom, '+gaps.join(', ')+')';
     rail.element.style.webkitMaskImage=mask;
     rail.element.style.maskImage=mask;
-    const completeBoard = window.boards.find(board => board.id === hubs.at(-1));
+    const completeBoard = window.boards.find(board => board.id === 'installation-complete');
     const pendingBoard = window.boards.find(board => board.id === P.hub);
     const variantCard = (board, index) => board.children.find(node => node.name === 'communication').children[index + 1].children[0];
     for(const [i,label] of labels.entries()){
@@ -469,18 +467,9 @@
       c.hit(card.X,card.Y,card.w,card.h,label,()=>go(i===1&&(value.zones||value.tank)?P.sysFilled:steps[i]),n);
     }
     const ready=steps.every((_,i)=>done.has(i));
-    const submit=c.at('Confirm & submit');
+    const submit=c.at('Submit');
     submit.parent.element.style.background=ready?'#141e3d':'#bdc7d4';
-    const action=c.click(submit,()=>{
-      if(!ready)return;
-      if(activeKey){
-        const data=snapshot(),sn=value.outSN||value.sn;
-        const key='receipt-'+(receipts.size+1);
-        receipts.set(key,{...data,key,sn,name:value.model||'Heat pump',plant:''});
-      }
-      go(P.finish);
-    });
-    action.disabled=!ready;
+    c.click(submit,()=>go(P.review)).disabled=!ready;
     bindTop(c,P.sn);
   }
   function device(c){
@@ -925,7 +914,6 @@
       const checkbox=c.hit(row.X,row.Y,row.w,row.h,'Confirm installation record',()=>{
         value.agree=!value.agree;
         checkbox.setAttribute('aria-checked',String(value.agree));
-        if(!value.agree)done.delete(4);
       },agreement);
       checkbox.classList.add('review-agreement');
       checkbox.setAttribute('role','checkbox');
@@ -935,7 +923,20 @@
       artwork.setAttribute('aria-hidden','true');
       checkbox.append(artwork);
     }
-    c.add('submit',()=>{if(!value.agree)return toast('Confirm the installation record first');complete(4);});
+    c.add('Confirm & Submit',()=>{
+      if(activeKey && !steps.every((_,i)=>done.has(i))){
+        go(progressBoard(),false);
+        return toast('Complete all four sections first');
+      }
+      if(!value.agree)return toast('Confirm the installation record first');
+      if(activeKey){
+        const data=snapshot(),sn=value.outSN||value.sn;
+        const key='receipt-'+(receipts.size+1);
+        receipts.set(key,{...data,key,sn,name:value.model||'Heat pump',plant:''});
+      }
+      trail.length=0;
+      go(P.finish,false);
+    });
   }
   const demoPages=new Set([...groupTemplates,P.sn,P.siteAddress,P.filledAddress,P.equipment,P.engineer,
     P.sys,P.sysFilled,P.accessories,P.check,P.list,P.single,P.checked,
