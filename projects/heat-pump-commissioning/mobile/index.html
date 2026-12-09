@@ -342,19 +342,27 @@ body { background-image:linear-gradient(var(--mobile-base,#f6f8fa),var(--mobile-
 }
 /* Safari can extend this solid edge behind the clock and battery. The Pixso
    gradient starts below it with the exact same color across the whole width. */
-body[data-progress] {
+body[data-installation] {
   --edge-height:max(var(--safe-top),8px);
+  --blend-height:64px;
+  --art-top:0px;
+  --art-height:calc(var(--safe-top) + var(--gradient-height));
   background-image:
-    linear-gradient(to bottom,var(--progress-blue) var(--edge-height),transparent calc(var(--edge-height) + 24px)),
+    linear-gradient(to bottom,var(--installation-blue) var(--edge-height),transparent calc(var(--edge-height) + var(--blend-height))),
     var(--mobile-gradient),
     linear-gradient(var(--mobile-base),var(--mobile-base));
-  background-position:top, left 0 top var(--edge-height), top;
-  background-size:100% calc(var(--edge-height) + 24px), 100% var(--gradient-height), 100% 100%;
+  background-position:top, left 0 top var(--art-top), top;
+  background-size:100% calc(var(--edge-height) + var(--blend-height)), 100% var(--art-height), 100% 100%;
   background-repeat:no-repeat;
 }
-body[data-progress] #mobile-backdrop {
+body[data-progress] {
+  --blend-height:24px;
+  --art-top:var(--edge-height);
+  --art-height:var(--gradient-height);
+}
+body[data-installation] #mobile-backdrop {
   height:var(--edge-height);
-  background:var(--progress-blue);
+  background:var(--installation-blue);
 }
 #board { background:transparent !important; }
 #background-layers > [data-name="bg"], #scene > [data-name="bg"] { visibility:hidden; }
@@ -486,10 +494,14 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
   const rootStyle = document.documentElement.style;
   let backgroundBoard;
 
+  const installationOverview = () => window.boards.find(board=>board.id==='26792:147598');
+
   function updateBackground() {
     if (!backgroundBoard) return;
     const bg = backgroundBoard.children.find(n=>n.name==='bg');
     const base = backgroundBoard.fill || '#f6f8fa';
+    const installation = Boolean(bg && !backgroundBoard.recordPage);
+    document.body.toggleAttribute('data-installation',installation);
     rootStyle.setProperty('--mobile-base',base);
     const width = screen.clientWidth;
     const gradientHeight = bg ? width * bg.h / backgroundBoard.w : 0;
@@ -515,12 +527,17 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
     rootStyle.setProperty('--mobile-gradient',gradient);
     ctx.fillStyle = base;
     ctx.fillRect(0,0,1,1);
-    if (bg && gradientHeight) {
-      const stops = [...gradient.matchAll(/(#[\da-f]{6})\s+(-?[\d.]+)%/ig)];
+    // Safari can retain the overview tint across an in-page navigation. Keep
+    // one solid edge for the installation while each page paints its own gradient.
+    const edgeBoard = installation ? installationOverview() : backgroundBoard;
+    const edgeBg = installation ? edgeBoard.children.find(n=>n.name==='bg') : bg;
+    if (edgeBg && width) {
+      const edgeGradient = installation ? edgeBg.fill : gradient;
+      const stops = [...edgeGradient.matchAll(/(#[\da-f]{6})\s+(-?[\d.]+)%/ig)];
       if (stops.length>=2) {
-        const angle = parseFloat(bg.fill.slice('linear-gradient('.length))*Math.PI/180;
+        const angle = parseFloat(edgeGradient.slice('linear-gradient('.length))*Math.PI/180;
         const x = Math.abs(Math.sin(angle))*width;
-        const h = current.isProgress ? gradientHeight : gradientHeight + screen.getBoundingClientRect().top;
+        const h = installation ? width*edgeBg.h/edgeBoard.w : gradientHeight + screen.getBoundingClientRect().top;
         const topPercent = 50*x/(x+Math.abs(Math.cos(angle))*h);
         const mix = Math.max(0,Math.min(1,(topPercent-Number(stops[0][2]))/(Number(stops[1][2])-Number(stops[0][2]))));
         const color = [1,3,5].map(i=>{
@@ -531,7 +548,7 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
         ctx.fillRect(0,0,1,1);
       }
     }
-    if (current.isProgress) rootStyle.setProperty('--progress-blue',pixelColor());
+    if (installation) rootStyle.setProperty('--installation-blue',pixelColor());
     const hasSheet = document.getElementById('board').classList.contains('has-modal');
     screen.toggleAttribute('data-dimmed',hasSheet);
     ctx.fillStyle='rgba(0,0,0,0.6)';
@@ -573,7 +590,7 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
     if (event.target.getAttribute('aria-label') !== 'Heat pump serial number') return;
     document.removeEventListener('focusin', warmOverview);
     if (location.protocol === 'file:' || navigator.connection?.saveData) return;
-    const overview = window.boards.find(b=>b.id==='26792:147598');
+    const overview = installationOverview();
     for (const item of overview.children.filter(n=>n.asset && (n.name.startsWith('白色点阵') || n.name.startsWith('热泵新品')))) {
       const image = new Image();
       image.fetchPriority = 'low';
