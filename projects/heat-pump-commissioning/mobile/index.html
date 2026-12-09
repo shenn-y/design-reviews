@@ -392,6 +392,14 @@ body { background-image:linear-gradient(var(--mobile-base,#f6f8fa),var(--mobile-
 body[data-installation] {
   --edge-height:max(var(--safe-top),12px);
   --blend-height:12px;
+}
+body[data-progress] {
+  --edge-height:max(var(--safe-top),8px);
+  --blend-height:24px;
+}
+body[data-installation] #mobile-backdrop {
+  height:calc(var(--edge-height) + var(--gradient-height));
+  background-color:var(--mobile-base);
   background-image:
     linear-gradient(to bottom,var(--page-top-color) var(--edge-height),transparent calc(var(--edge-height) + var(--blend-height))),
     var(--mobile-gradient),
@@ -400,23 +408,14 @@ body[data-installation] {
   background-size:100% calc(var(--edge-height) + var(--blend-height)), 100% var(--gradient-height), 100% 100%;
   background-repeat:no-repeat;
 }
-body[data-progress] {
-  --edge-height:max(var(--safe-top),8px);
-  --blend-height:24px;
+/* Safari can report a zero inset while it owns the system bar. Extend the
+   opaque backing above the viewport and leave just its edge on the page. */
+#mobile-status-edge { display:none; }
+body[data-installation] #mobile-status-edge {
+  display:block; position:fixed; inset:-12px 0 auto;
+  height:calc(12px + max(var(--safe-top),1px)); background-color:var(--mobile-edge);
+  z-index:11; pointer-events:none;
 }
-body[data-installation] #mobile-backdrop {
-  height:var(--edge-height);
-  background:var(--page-top-color);
-}
-/* Expose the form's fixed, opaque color to Safari even when the browser
-   owns the top inset. The same color includes the scrim while a sheet is open. */
-body[data-installation]:not([data-progress]) #mobile-backdrop {
-  z-index:1;
-  background-color:var(--mobile-edge);
-}
-/* The review card starts 8 design pixels below the safe area. Keep its top
-   corners above Safari's status-bar color layer, including behind the sheet. */
-body:is([data-page="26807:148808"], [data-page="26808:182"]) #mobile-screen { z-index:1; }
 #board { background:transparent !important; }
 #background-layers > [data-name="bg"], #scene > [data-name="bg"] { visibility:hidden; }
 #mobile-screen[data-dimmed] { box-shadow:0 0 0 150vmax rgba(0,0,0,.6); }
@@ -451,7 +450,7 @@ body:is([data-page="26807:148808"], [data-page="26808:182"]) #mobile-screen { z-
 </style>
 </head>
 <body>
-  <div id="mobile-backdrop" aria-hidden="true"></div><div id="mobile-screen"><main id="board" aria-label="Heat pump installation">
+  <div id="mobile-backdrop" aria-hidden="true"></div><div id="mobile-status-edge" aria-hidden="true"></div><div id="mobile-screen"><main id="board" aria-label="Heat pump installation">
     <div id="background-layers" aria-hidden="true"></div>
     <div id="viewport" tabindex="0" aria-label="Scrollable design preview">
       <div id="scene"></div>
@@ -635,6 +634,12 @@ document.documentElement.style.setProperty('--img-cfbdd7be', 'url("'+heatMedia['
   swatch.width=swatch.height=1;
   const tintContext=swatch.getContext('2d',{willReadFrequently:true});
   new ResizeObserver(updateBackground).observe(screen);
+  window.addEventListener('pageshow',updateBackground);
+  document.addEventListener('heat:rendered',({detail:{board}})=>{
+    const underlay=window.heatRenderer.backdrop?.id || board.underlayId;
+    backgroundBoard=underlay ? window.boards.find(b=>b.id===underlay) || board : board;
+    updateBackground();
+  });
 
   function needsBack() {
     return current && (!current.isHome || document.querySelector('.ix-modal'));
@@ -681,8 +686,6 @@ document.documentElement.style.setProperty('--img-cfbdd7be', 'url("'+heatMedia['
   function mounted(c, options) {
     current = options;
     document.body.toggleAttribute('data-progress',options.isProgress);
-    const underlay=window.heatRenderer.backdrop?.id || c.board.underlayId;
-    backgroundBoard=underlay ? window.boards.find(b=>b.id===underlay) || c.board : c.board;
     if (!c.root.classList.contains('has-modal')) {
       const isRecord = Boolean(c.board.recordPage);
       const hasStepStrip = c.board.children.some(n=>n.name==='容器 3220' && n.y<110 && n.h===3);
@@ -705,8 +708,9 @@ document.documentElement.style.setProperty('--img-cfbdd7be', 'url("'+heatMedia['
   }
   window.heatMobile = {
     isHome: n => /^(?:底部栏|home indicator)$/i.test(n.name?.trim()),
-    bottomTrim, mounted, recordHeader, syncHistory, bindBack: fn => { backAction=fn; },
-    setDemoAction(fn) { window.setMobileDemoAction(fn); updateBackground(); }
+    bottomTrim, mounted, recordHeader, bindBack: fn => { backAction=fn; },
+    syncHistory() { updateBackground(); syncHistory(); },
+    setDemoAction: fn => window.setMobileDemoAction(fn)
   };
 })();
 
