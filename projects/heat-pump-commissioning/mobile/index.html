@@ -1090,6 +1090,9 @@ window.checklistContent = {
   css.textContent=`
   .ix-hit,.ix-input,.ix-extra{position:absolute;box-sizing:border-box;z-index:5;pointer-events:auto;font:inherit;color:#17203f}
   button.ix-hit{border:0;background:transparent;padding:0;cursor:pointer;appearance:none;-webkit-tap-highlight-color:transparent}
+  button.ix-hit:disabled,.ix-sheet button:disabled{cursor:default}
+  .ix-action-disabled{background:#bdc7d4!important}
+  .ix-sheet .ix-actions button:disabled{color:#9aa3b4}
   .ix-hit:focus,.ix-input:focus,.ix-modal button:focus{outline:none}
   .keyboard-focus .ix-hit:focus-visible,.keyboard-focus .ix-modal button:focus-visible{outline:2px dashed #525959;outline-offset:1px}
   .ix-input{margin:0;border:0;background:transparent;padding:0;resize:none;line-height:1.35;outline:0;box-shadow:none;border-radius:0;appearance:none}
@@ -1187,12 +1190,56 @@ window.checklistContent = {
     value.sn=sn;
     go(progressBoard());
   }
+  const hasText = (key,fields=value) => Boolean(fields[key]?.trim());
+  const addressReady = () => ['address','installDate','commissionDate'].every(key=>hasText(key));
+  const equipmentReady = () => hasText('model') && hasText('outSN');
+  const personnelReady = () => Object.keys(personnelFields).every(key=>hasText(key));
+  function missingWaterFields(fields) {
+    const required = [
+      ['volume','Estimated effective system water volume'],
+      ...(fields.freeze==='Glycol' ? [['glycolType','Glycol type'],['concentration','Measured system concentration']] : []),
+      ['waterQuality','Water quality / treatment basis'],
+      ['refrigerant','Was refrigerant work performed?']
+    ];
+    return required.filter(([key])=>{
+      if(key==='refrigerant')return !['Yes','No'].includes(fields[key]);
+      if(key==='volume'||key==='concentration')return !/^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(fields[key]?.trim()||'');
+      return !hasText(key,fields);
+    });
+  }
+  function evidenceReady(){
+    if(value.evidence===evidence[0])return Boolean(media.get('Electrical test evidence')?.length);
+    return evidence.includes(value.evidence) && hasText('evidence:'+value.evidence);
+  }
+  const deviceReady = () => addressReady() && equipmentReady() && personnelReady();
+  const waterReady = () => !missingWaterFields(value).length;
+  const siteReady = () => evidenceReady() && waterReady();
+  function checkCompletedSections(){
+    if(activeKey){
+      if(done.has(0)&&!deviceReady())done.delete(0);
+      if(done.has(2)&&!siteReady())done.delete(2);
+    }
+  }
+  function refreshValidation(){
+    checkCompletedSections();
+    ctx?.refreshAction?.();
+  }
+  function gatedAction(c,label,allowed,perform){
+    const title=c.at(label);
+    const button=c.click(title,()=>{if(allowed())perform();});
+    c.refreshAction=()=>{
+      button.disabled=!allowed();
+      title.parent.element.classList.toggle('ix-action-disabled',button.disabled);
+    };
+    c.refreshAction();
+  }
   function complete(i) {
     done.add(i);
     trail.length = 0;
     go(progressBoard(), false);
   }
   function progressBoard() {
+    checkCompletedSections();
     const first=steps.findIndex((_,i)=>!done.has(i));
     return first<0?hubs.at(-1):hubs[first];
   }
@@ -1239,12 +1286,14 @@ window.checklistContent = {
     const panel=content.parentElement;
     panel.append(bar);
     if(!modal.classList.contains('ix-modal-center'))panel.append(el('div','ix-home'));
+    return bar;
   }
   function picker(label,options,curr,apply){
     const panel=sheet(label);panel.parentElement.classList.add('ix-select-sheet');panel.setAttribute('role','radiogroup');panel.setAttribute('aria-label',label);let selected=curr;const buttons=[];
-    for(const opt of options){const b=btn(opt,()=>{selected=opt;buttons.forEach(n=>n.setAttribute('aria-checked',String(n.textContent===opt)));},'ix-opt');
+    for(const opt of options){const b=btn(opt,()=>{selected=opt;confirm.disabled=false;buttons.forEach(n=>n.setAttribute('aria-checked',String(n.textContent===opt)));},'ix-opt');
       b.setAttribute('role','radio');b.setAttribute('aria-checked',String(curr===opt));panel.append(b);buttons.push(b);}
-    actions(panel,[['Cancel',close],['Confirm',()=>{if(selected==null||!options.includes(selected))return toast('Select an option');close();apply(selected);}]]);
+    const confirm=actions(panel,[['Cancel',close],['Confirm',()=>{close();apply(selected);}]]).lastElementChild;
+    confirm.disabled=!options.includes(selected);
   }
   function inspect(title,message){const p=sheet(title,true);p.append(el('p','',message));actions(p,[['Got it',close]]);}
   function bubble(trigger,message) {
@@ -1348,6 +1397,7 @@ window.checklistContent = {
       if(!n)return;
       const {initial='',placeholder='Please enter',multiline=false,numeric=false,type='text',w=280,transient=false}=options;
       const input=el(multiline?'textarea':'input','ix-input');if(!multiline)input.type=type;
+      input.required=Boolean(options.required);
       input.setAttribute('aria-label',label);input.value=transient?initial:value[key]??initial;input.placeholder=placeholder;if(key!=='sn'&&!transient)value[key]=input.value;
       if(numeric)input.inputMode='decimal';
       input.autocomplete='off';input.spellcheck=false;
@@ -1358,7 +1408,7 @@ window.checklistContent = {
         if(transient)return;
         value[key]=numeric?input.value.replace(/[^0-9.,-]/g,''):input.value;
         if(numeric&&input.value!==value[key])input.value=value[key];
-        if((key in personnelFields || ['address','outSN'].includes(key))&&!value[key].trim())done.delete(0);
+        refreshValidation();
       };
       input.onkeydown=e=>{
         if(e.isComposing||e.keyCode===229)return;
@@ -1404,6 +1454,7 @@ window.checklistContent = {
       input.setAttribute('aria-label',label+' — '+caption);
       input.onchange=()=>{value[key]=caption;if(fn)fn(caption);else redraw();};
       place(input,row.X,row.Y-6,row.w,row.h+12,n);
+      return input;
     }
     function chip(n,key,initial,after){
       if(!n)return;let a=n.parent;while(a?.parent && (a.h<29||a.w<90))a=a.parent;
@@ -1473,14 +1524,14 @@ window.checklistContent = {
   }
   function snScreen(c){
     const field=c.at('Please Enter');if(c.at('Enter your email')?.element)c.at('Enter your email').element.style.visibility='hidden';
-    c.field(field,'sn','Heat pump serial number',{initial:'',placeholder:'Please Enter',w:255});
+    c.field(field,'sn','Heat pump serial number',{required:true,placeholder:'Please Enter',w:255});
     function scan(){
       const p=sheet('Scan heat pump QR code');p.append(el('p','','Use the sample nameplate to try scanning a heat pump.'));
       actions(p,[['Cancel',close],['Scan sample QR',()=>{value.sn='DEMO-OUTDOOR-001';close();redraw();toast('Sample SN filled in');} ]]);
     }
     c.add('Where is the QR code?',()=>go(R.qr));
     tip(c,'26792:145834','Scan heat pump QR code',scan);
-    c.add('Register',()=>{if(!value.sn?.trim()){toast('Enter the heat pump SN');return;}const sn=value.sn.trim();openRecord(sn,sn);});
+    gatedAction(c,'Register',()=>hasText('sn'),()=>{const sn=value.sn.trim();openRecord(sn,sn);});
     c.texts('Detail').forEach((n,i)=>{
       const sn=c.texts('7019Q2C30E3202')[i]?.text||'7019Q2C30E3202';
       const card=n.parent.parent;
@@ -1504,6 +1555,7 @@ window.checklistContent = {
     if(backIcon?.element)c.click(backIcon,()=>inspect('Installation','This is the entry screen for the installation preview.'),'Back',28);
   }
   function overview(c){
+    checkCompletedSections();
     const rail=c.nodes.find(n=>n.name==='时间轴');
     const headings=c.nodes.filter(n=>n.name==='组合 3062' && n.parent?.parent?.id===rail.parent.id);
     const gaps=[];
@@ -1551,6 +1603,7 @@ window.checklistContent = {
       picker(label,options,current,selected=>{
         value[key]=selected;
         display();
+        refreshValidation();
       });
     },label,66);
     trigger.setAttribute('aria-haspopup','dialog');
@@ -1577,31 +1630,22 @@ window.checklistContent = {
     c.add('Fill from APP',fillDemoPage);
     if([P.siteAddress,P.filledAddress].includes(c.id)){
       const prefilled=c.id===P.filledAddress;
-      c.field(c.at(prefilled?'replace with the actual installation address':'Please enter'),'address','Installation address',{initial:'',multiline:true,placeholder:'Please enter'});
+      c.field(c.at(prefilled?'replace with the actual installation address':'Please enter'),'address','Installation address',{required:true,multiline:true,placeholder:'Please enter'});
       c.add('Use my location',()=>{value.address='12 Example Street, Demo City';redraw();toast('Demo location filled in');});
       c.date(c.at(prefilled?'2026/10/01':'Please Select'),'installDate','Installation date',prefilled?'2026/10/01':'');
       c.date(prefilled?c.at('2026/11/01'):c.at('Please Select',1),'commissionDate','Commissioning date',prefilled?'2026/11/01':'');
-      c.add('Next',()=>{
-        for(const [k,label] of [['address','Installation address'],['installDate','Installation date'],['commissionDate','Commissioning date']]){
-          if(!value[k]?.trim())return toast('Enter '+label.toLowerCase());
-        }
-        go(P.equipment);
-      });return;
+      gatedAction(c,'Next',addressReady,()=>go(P.equipment));return;
     }
     if(c.id===P.equipment){
       modelChoice(c,'model','Outdoor unit model',outdoorModels);
-      c.field(c.at('DEMO-OUTDOOR-001'),'outSN','Outdoor unit SN',{initial:value.sn||'',w:245});
+      c.field(c.at('DEMO-OUTDOOR-001'),'outSN','Outdoor unit SN',{required:true,initial:value.sn||'',w:245});
       modelChoice(c,'inModel','Indoor unit model',indoorModels);
       c.field(c.at('DEMO-INDOOR-001'),'inSN','Indoor unit SN',{w:245});
       for(const option of ['Yes','No'])c.radio(c.at(option),'indoor','Indoor unit included?');
       if(value.indoor!=='Yes')c.collapseAfter('26804:239','26804:268');
       tip(c,'26804:689','Outdoor unit SN tips',()=>go(P.outTip));tip(c,'26804:692','Indoor unit SN tips',()=>go(P.inTip));
       c.nodes.filter(n=>/scan/i.test(n.name)&&n.element&&n.w>=16&&n.w<42).forEach(n=>c.click(n,()=>{const k=n.Y<500?'outSN':'inSN';value[k]=k==='outSN'?'DEMO-OUTDOOR-002':'DEMO-INDOOR-002';redraw();toast('Sample SN filled in');},n.Y<500?'Scan outdoor SN':'Scan indoor SN',32));
-      c.add('Next',()=>{
-        if(!value.model)return toast('Select the outdoor unit model');
-        if(!value.outSN?.trim())return toast('Enter the outdoor unit SN');
-        go(P.engineer);
-      });return;
+      gatedAction(c,'Next',equipmentReady,()=>go(P.engineer));return;
     }
     const trainingLabel=c.at('Indoor unit model');
     if(trainingLabel){c.update(trainingLabel,'Training authorisation code');trainingLabel.element.style.width='285px';}
@@ -1619,15 +1663,7 @@ window.checklistContent = {
     c.field(c.at('**********'),'trainingCode','Training authorisation code',{type:'password'});
     ['Yes','No'].forEach(o=>c.radio(c.at(o),'training','Completed SolaX training?','Yes'));
     if(value.training!=='Yes')c.collapseAfter('26805:4176','26804:394');
-    c.add('Completed',()=>{
-      for(const [key,input] of Object.entries(fields)){
-        if(!value[key]?.trim()){
-          input.focus();
-          return toast('Enter '+personnelFields[key]);
-        }
-      }
-      complete(0);
-    });
+    gatedAction(c,'Completed',activeKey?deviceReady:personnelReady,()=>complete(0));
   }
   const emitters=['Underfloor','Radiators','Fan coils','Mixed / other'];
   function system(c){
@@ -1834,7 +1870,6 @@ window.checklistContent = {
   function checkDetail(c){
     const result=c.board.checkResult;
     pendingResult=result;
-    const controls=[];
     for(const name of ['Pass','Issue found']){
       const n=c.at(name),row=n.parent;
       const selected=result===name;
@@ -1847,25 +1882,15 @@ window.checklistContent = {
       },n);
       control.setAttribute('role','radio');
       control.setAttribute('aria-checked',String(selected));
-      controls.push(control);
     }
     const note=c.at('异常及处理计划');
     if(note){
-      const field=c.field(note,'','Issue and action plan',{initial:stagedResult,placeholder:note.text,multiline:true,h:60,transient:true});
-      field.addEventListener('input',()=>{stagedResult=field.value;});
+      const field=c.field(note,'','Issue and action plan',{required:true,initial:stagedResult,placeholder:note.text,multiline:true,h:60,transient:true});
+      field.addEventListener('input',()=>{stagedResult=field.value;refreshValidation();});
     }
     bindPhotoSlots(c,[checkName]);
-    c.add('Confirm',()=>{
-      if(!result){
-        controls[0].scrollIntoView({block:'center',behavior:'smooth'});
-        return toast('Choose a result');
-      }
-      if(result==='Issue found'&&!stagedResult.trim()){
-        document.querySelector('.design-dialog textarea')?.focus();
-        return toast('Enter the issue and action plan');
-      }
-      saveCheckResult(result,result==='Issue found'?stagedResult:'');
-    });
+    gatedAction(c,'Confirm',()=>result==='Pass'||(result==='Issue found'&&Boolean(stagedResult.trim())),
+      ()=>saveCheckResult(result,result==='Issue found'?stagedResult:''));
     const dialog=document.querySelector('.design-dialog');
     const closeButton=btn('×',dismissSource,'ix-popup-close');
     closeButton.setAttribute('aria-label','Close check');
@@ -1972,25 +1997,26 @@ window.checklistContent = {
       const title=c.at('Additional note (optional)');
       c.update(title,label+(activeChoice===evidence[0]?'':' *'));
       title.element.style.color='#141e3d';
-      c.field(c.at('Please enter'),'evidence:'+activeChoice,label,{placeholder:hint,multiline:true,h:65});
+      c.field(c.at('Please enter'),'evidence:'+activeChoice,label,{required:activeChoice!==evidence[0],placeholder:hint,multiline:true,h:65});
       if(activeChoice===evidence[1]){
         c.coords.get('26805:3296').element.hidden=true;
         c.collapseAfter('26805:3390','26805:3296');
       } else bindPhotoSlots(c,['Electrical test evidence']);
     }
-    c.add('Next',()=>go(P.water));
+    gatedAction(c,'Next',evidenceReady,()=>go(P.water));
   }
   function water(c){
     bindTop(c,P.electrical);
-    c.field(c.at('100'),'volume','Estimated effective system water volume',{numeric:true,w:195});
+    c.field(c.at('100'),'volume','Estimated effective system water volume',{required:true,numeric:true,w:195});
     c.choice(c.at('Glycol'),'freeze','Freeze protection',['Glycol','Freeze valves and control protection','Control protection and insulation','Other approved strategy'],'Glycol');
-    c.field(c.at('Other type'),'glycolType','Glycol type');c.field(c.at('20'),'concentration','Measured system concentration',{numeric:true,w:195});
-    c.field(c.at('Please enter'),'waterQuality','Water quality / treatment basis',{initial:'',placeholder:'Test report, treatment method or measured result',multiline:true});
+    const glycol=value.freeze==='Glycol';
+    c.field(c.at('Other type'),'glycolType','Glycol type',{required:glycol});c.field(c.at('20'),'concentration','Measured system concentration',{required:glycol,numeric:true,w:195});
+    c.field(c.at('Please enter'),'waterQuality','Water quality / treatment basis',{required:true,placeholder:'Test report, treatment method or measured result',multiline:true});
     c.field(c.at('123456789098765'),'competence','Applicable competence / record reference');
-    ['Yes','No'].forEach(o=>c.radio(c.at(o),'refrigerant','Was refrigerant work performed?','Yes'));
+    for(const o of ['Yes','No'])c.radio(c.at(o),'refrigerant','Was refrigerant work performed?','Yes').required=true;
     if(value.freeze!=='Glycol')c.collapseAfter('26805:3943','26805:3951');
     if(value.refrigerant!=='Yes')c.collapseAfter('26805:3981','26805:4086');
-    c.add('Completed',()=>complete(2));
+    gatedAction(c,'Completed',activeKey?siteReady:waterReady,()=>complete(2));
   }
   function photoPage(c){
     bindTop(c,hubs[3]);bindPhotoSlots(c,photos);
@@ -2008,13 +2034,8 @@ window.checklistContent = {
       const original=c.coords.get('26808:1196');
       if(original?.element){
         const list=el('div','ix-follow-list');
-        const waterRequired = [
-          ['volume','Estimated effective system water volume'],
-          ...(fields.freeze==='Glycol'||!fields.freeze ? [['glycolType','Glycol type'],['concentration','Measured system concentration']] : []),
-          ['waterQuality','Water quality / treatment basis']
-        ];
         const remaining = [
-          ...waterRequired.filter(([key])=>!fields[key]?.trim()).map(([,label])=>label),
+          ...missingWaterFields(fields).map(([,label])=>label),
           ...activeChecks(fields).filter(name=>results.get(name)?.status!=='Pass')
         ];
         for(const name of remaining)list.append(el('p','',name));
@@ -2037,6 +2058,7 @@ window.checklistContent = {
       const checkbox=c.hit(row.X,row.Y,row.w,row.h,'Confirm installation record',()=>{
         value.agree=!value.agree;
         checkbox.setAttribute('aria-checked',String(value.agree));
+        refreshValidation();
       },agreement);
       checkbox.classList.add('review-agreement');
       checkbox.setAttribute('role','checkbox');
@@ -2046,12 +2068,7 @@ window.checklistContent = {
       artwork.setAttribute('aria-hidden','true');
       checkbox.append(artwork);
     }
-    c.add('Confirm & Submit',()=>{
-      if(activeKey && !steps.every((_,i)=>done.has(i))){
-        go(progressBoard(),false);
-        return toast('Complete all four sections first');
-      }
-      if(!value.agree)return toast('Confirm the installation record first');
+    gatedAction(c,'Confirm & Submit',()=>Boolean(value.agree)&&(!activeKey||steps.every((_,i)=>done.has(i))),()=>{
       if(activeKey){
         const data=snapshot(),sn=value.outSN||value.sn;
         const key='receipt-'+(receipts.size+1);
@@ -2075,7 +2092,7 @@ window.checklistContent = {
     const id=ctx.id;
     function fill(fields){
       for(const [key,sample] of Object.entries(fields)){
-        if(value[key]==null||value[key]==='')value[key]=sample;
+        if(value[key]==null||(typeof value[key]==='string'&&!value[key].trim()))value[key]=sample;
       }
     }
     function fillPhoto(key){
@@ -2171,6 +2188,7 @@ window.checklistContent = {
     else if(c.id===P.review||c.id===P.follow||c.id===R.follow)summary(c);
     else if(c.id===P.finish)c.add('back',()=>{trail.length=0;go(P.sn,false);});
     c.adapt();
+    refreshValidation();
     if(window.heatMobile){
       window.heatMobile.mounted(c, {
         isHome:c.id===P.sn, isFinish:c.id===P.finish,
