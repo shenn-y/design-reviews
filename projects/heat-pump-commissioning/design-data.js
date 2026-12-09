@@ -3,10 +3,10 @@
   window.heatDesign = {
     title: '热泵首次安装登记',
     initialPage: '26792:145804',
-    summary: '按当前 Pixso 选区还原。定位、扫码、安装提交均为演示操作，照片仅在本次预览中使用。',
+    summary: '按当前 Pixso 选区还原。定位、扫码、安装提交均为演示操作，草稿、照片和提交记录保存在当前浏览器。',
     pages: [
-      { id: '26792:145804', title: 'SN 登记', description: '通过设备序列号开始新的热泵安装登记，也可查看未提交记录。', interaction: '输入 SN 后点击 Register，或通过扫描按钮体验示例扫码。Detail 查看记录，右上角打开历史记录。', states:[
-        state('26792:145804','登记入口','输入设备 SN 或打开扫码示例，点击 Detail 查看记录。'),
+      { id: '26792:145804', title: 'SN 登记', description: '通过设备序列号开始新的热泵安装登记，也可查看未提交记录。', interaction: '输入 SN 后点击 Register，或通过扫描按钮体验示例扫码。Unsubmitted 的 Edit 继续填写草稿，右上角进入已提交记录的 History。', states:[
+        state('26792:145804','登记入口','输入设备 SN 或打开扫码示例，点击 Edit 续填未提交记录。'),
         state('26811:2056','二维码位置','上下滑动查看 Monoblock 和 Split System 的铭牌示意，点 Confirm 回到登记。')
       ] },
       { id: '26792:147598', title: '安装进度', description: '四张任务卡分别对应设备、系统、现场和照片。四项完成后，点击 Submit 进入复核。', interaction: '可按任意顺序打开任务卡。每项完成后，该卡片的图标和连线高亮，右上角显示绿色 Completed。', states: [

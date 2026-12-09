@@ -41,7 +41,12 @@
     ['26810:6402','Outdoor unit clearances'], ['26811:1305','Breaker, RCD & cables'],
     ['26811:1470','System flush'], ['26811:1635','Pipe frost protection']
   ]);
-  const demoHistory = Array.from({length:5},(_,i)=>sampleRecord('history-'+i));
+  const demoHistory = Array.from({length:5},(_,i)=>{
+    const record=sampleRecord('history-'+i);
+    record.sn='7019Q2C30E'+(3201-i);
+    record.fields.sn=record.fields.outSN=record.sn;
+    return record;
+  });
   const boards = window.boards;
   const board = id => boards.find(b=>b.id===id);
   const completeBoard = board(R.detail);
@@ -114,7 +119,7 @@
     const content=node('div','record-page record-'+kind);
     scene.append(content);
     api.bindBack(c,kind==='history'?api.sn:kind==='detail'?R.history:R.detail);
-    if(kind==='history')return historyPage(content,api);
+    if(kind==='history'){window.heatMobile?.recordHeader();return historyPage(content,api);}
     if(kind==='detail'){
       const notes=['Record the unit being commissioned and the person responsible.','Confirm the system’s intended use, terminal unit types, and key settings.','Confirm the system’s intended use, terminal unit types, and key settings.','Photograph key parts of the installation for the record.','Review and submit the commissioning record to generate a receipt.'];
       modules.forEach((key,i)=>{
@@ -180,22 +185,25 @@
       content.append(checks,note);
     }
   }
+  function listCard(record,action,open){
+    const b=button('record-list-card',action+' · '+record.sn,open);
+    const head=node('div','record-card-head');
+    head.append(node('strong','',record.sn),node('span','record-pill',action),node('span','record-device-name',record.name));
+    b.append(head);
+    for(const [label,v] of [['Plant:',record.plant],['Device Model:',record.fields.model]]){
+      const line=node('div','record-meta');line.append(node('span','',label),document.createTextNode(' '+(v||'—')));b.append(line);
+    }
+    return b;
+  }
   function historyPage(host,api) {
     const form=node('label','record-search'),icon=node('img');icon.src=window.heatAsset('../assets/history-search.svg');icon.alt='';
-    const input=node('input');input.type='search';input.inputMode='none';input.autocomplete='off';input.placeholder='Search device name/SN';input.setAttribute('aria-label',input.placeholder);input.value=api.query;
+    const input=node('input');input.type='search';input.inputMode='none';input.autocomplete='off';input.placeholder='Search Device name/SN';input.setAttribute('aria-label',input.placeholder);input.value=api.query;
     form.append(icon,input);const list=node('div','record-list');host.append(form,list);
     function filter(){
       api.setQuery(input.value);
       const q=input.value.trim().toLowerCase();list.replaceChildren();
       for (const record of api.history.filter(r=>[r.sn,r.name].some(v=>v?.toLowerCase().includes(q)))) {
-        const b=button('record-list-card','Detail · '+record.sn,()=>api.openRecord(record));
-        const head=node('div','record-card-head');
-        head.append(node('strong','',record.sn),node('span','record-pill','Detail'),node('span','record-device-name',record.name));
-        b.append(head);
-        for(const [label,v] of [['Plant:',record.plant],['Device Model:',record.fields.model]]){
-          const line=node('div','record-meta');line.append(node('span','',label),document.createTextNode(' '+(v||'—')));b.append(line);
-        }
-        list.append(b);
+        list.append(listCard(record,'Detail',()=>api.openRecord(record)));
       }
       if(!list.childElementCount){const status=node('p','record-empty','No matching records');status.role='status';list.append(status);}
     }
@@ -230,5 +238,5 @@
       }
     }
   }
-  window.recordViews={routes:R,render,demoHistory,sampleRecord,checkTemplates};
+  window.recordViews={routes:R,render,listCard,demoHistory,sampleRecord,checkTemplates};
 })();

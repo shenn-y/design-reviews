@@ -32,8 +32,8 @@
   const indoorModels = ['STN1-C02', 'STN1-C01', 'STN1-C03'];
   const appAccount = window.heatAccount || {username:'Admin_howie'};
   const value=Object.create(null), media=new Map(), checks=new Map(), done=new Set(), trail=[];
-  const sessions=new Map(), receipts=new Map();
-  let activeKey='';
+  const records=window.heatRecords;
+  let activeRecord, activeKey='', enteringFromBack=false;
   let ctx, modal, lastTrigger, toastTimer, sourceTrigger, checkName=groups[0][1], pendingResult='', expectedId, lastId, groupOpen=null, stagedResult='';
   const el=(tag,cls,txt)=>{const n=document.createElement(tag); if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;};
   const css=el('style');
@@ -99,6 +99,7 @@
       recordScroll.set(ctx.id,window.heatRenderer.viewport.scrollTop);
     if(id!==ctx?.id && remember && ctx && !sourceDialogs.has(id))trail.push(ctx.id);
     expectedId=id;
+    enteringFromBack=Boolean(options?.backward);
     close();
     window.heatRenderer.navigate(id,options);
   }
@@ -114,7 +115,7 @@
   }
   function recordView(c){
     window.recordViews.render(c,{
-      record:viewedRecord, history:[...receipts.values()].reverse().concat(window.recordViews.demoHistory),
+      record:viewedRecord, history:records.list('submitted').concat(window.recordViews.demoHistory),
       query:historyQuery, setQuery:q=>{historyQuery=q;}, group:viewedGroup, groups, photos, sn:P.sn,
       go, bindBack:bindTop, bubble, dismiss:dismissSource, openRecord:showRecord,
       nameplate:indoor=>go(indoor?P.inTip:P.outTip),
@@ -125,21 +126,36 @@
       }
     });
   }
-  function openRecord(key,sn){
-    if(activeKey!==key){
-      if(activeKey)sessions.set(activeKey,snapshot());
-      const saved=sessions.get(key);
-      for(const name of Object.keys(value))delete value[name];
-      Object.assign(value,saved?.fields||{});
-      media.clear();checks.clear();done.clear();groupOpen=null;
-      for(const [name,src] of saved?.images||[])media.set(name,src);
-      for(const [name,result] of saved?.checks||[])checks.set(name,result);
-      for(const index of saved?.completed||[])done.add(index);
-      activeKey=key;
-    }
-    value.sn=sn;
-    go(progressBoard());
+  function saveActive(status='draft'){
+    if(!activeRecord)return;
+    Object.assign(activeRecord,snapshot(),{status,updated:Date.now()});
+    records.save(activeRecord);
   }
+  function resetEditor(){
+    for(const key of Object.keys(value))delete value[key];
+    media.clear();checks.clear();done.clear();groupOpen=null;
+    activeRecord=null;activeKey='';trail.length=0;
+  }
+  function openDraft(record){
+    resetEditor();
+    activeRecord=record;activeKey=record.key;
+    Object.assign(value,record.fields,{sn:record.sn});
+    for(const [key,urls] of record.images)media.set(key,[...urls]);
+    for(const [key,result] of record.checks)checks.set(key,{...result});
+    for(const index of record.completed)done.add(index);
+    const hub=progressBoard();
+    trail.push(P.sn);
+    if(record.resume && !(record.resume in hubStage))trail.push(hub);
+    go(record.resume && !(record.resume in hubStage)?record.resume:hub,false);
+  }
+  function register(sn){
+    const existing=records.list('draft').find(row=>row.sn.toLowerCase()===sn.toLowerCase());
+    openDraft(existing||{key:crypto.randomUUID?.()||('record-'+Date.now()+'-'+Math.random()),
+      sn,name:'Heat pump',plant:'',fields:{sn},images:new Map(),checks:new Map(),completed:new Set()});
+  }
+  document.addEventListener('heat:storage-unavailable',()=>toast('Record saved for this session only.'));
+  window.addEventListener('pagehide',()=>saveActive());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveActive();});
   const hasText = (key,fields=value) => Boolean(fields[key]?.trim());
   const addressReady = () => ['address','installDate','commissionDate'].every(key=>hasText(key));
   const equipmentReady = () => hasText('model') && hasText('outSN');
@@ -173,6 +189,7 @@
   function refreshValidation(){
     checkCompletedSections();
     ctx?.refreshAction?.();
+    if(activeKey)saveActive();
   }
   function gatedAction(c,label,allowed,perform){
     const title=c.at(label);
@@ -185,6 +202,7 @@
   }
   function complete(i) {
     done.add(i);
+    if(activeRecord)activeRecord.resume=null;
     trail.length = 0;
     go(progressBoard(), false);
   }
@@ -278,7 +296,7 @@
     actions(panel,[['Cancel',close],['Confirm',()=>{const date=read();close();apply(date);}]]);
   }
   function releasePhoto(url){
-    if(url?.startsWith('blob:') && ![...receipts.values()].some(record=>[...record.images.values()].some(images=>images.includes(url)))) URL.revokeObjectURL(url);
+    if(url?.startsWith('blob:'))records.releasePhoto(url);
   }
   function removePhoto(key,index){
     const pictures=[...(media.get(key)||[])], [removed]=pictures.splice(index,1);
@@ -293,7 +311,7 @@
       const input=el('input');input.type='file';input.accept='image/*';if(capture)input.setAttribute('capture','environment');
       input.onchange=()=>{
         const file=input.files?.[0];if(!file)return;
-        const updated=pictures.slice(),next=URL.createObjectURL(file);
+        const updated=pictures.slice(),next=records.photoURL(file);
         if(index==null)updated.push(next);else updated[index]=next;
         releasePhoto(current);
         media.set(key,updated);close();redraw();toast(index==null?'Photo added':'Photo updated');
@@ -467,7 +485,7 @@
   }
   function back(fallback=P.sn){
     const target=trail.pop()||fallback;
-    go(target in hubStage ? progressBoard() : target, false);
+    go(target in hubStage ? progressBoard() : target, false, {backward:true});
     if(recordScroll.has(target))window.heatRenderer.viewport.scrollTop=recordScroll.get(target);
   }
   function bindTop(c,fallback){
@@ -490,26 +508,25 @@
     }
     c.add('Where is the QR code?',()=>go(R.qr));
     tip(c,'26792:145834','Scan heat pump QR code',scan);
-    gatedAction(c,'Register',()=>hasText('sn'),()=>{const sn=value.sn.trim();openRecord(sn,sn);});
-    c.texts('Detail').forEach((n,i)=>{
-      const sn=c.texts('7019Q2C30E3202')[i]?.text||'7019Q2C30E3202';
-      const card=n.parent.parent;
-      c.hit(card.X,card.Y,card.w,card.h,'View installation record '+(i+1),()=>{
-        const sample=window.recordViews.sampleRecord('draft-'+i);
-        const key=i===0?sn:sn+'|'+i;
-        const draft=activeKey===key?snapshot():sessions.get(key);
-        showRecord(draft?{...sample,...draft,sn:draft.fields.outSN||sn}:sample);
-      },n);
-    });
-    const openHistory=()=>{
-      historyQuery='';recordScroll.clear();go(R.history);
-    };
-    if(window.heatMobile){
-      const heading=c.at('Unsubmitted');
-      const link=btn('History',openHistory,'mobile-history');
-      link.setAttribute('aria-label','Installation history');
-      c.place(link,262,heading.Y-12,98,42,heading);
-    }else tip(c,'26809:3','Installation history',openHistory);
+    gatedAction(c,'Register',()=>records.loaded&&hasText('sn'),()=>register(value.sn.trim()));
+    const section=c.at('Unsubmitted').parent;
+    section.element.hidden=true;
+    const drafts=el('section','draft-section');
+    drafts.style.paddingTop=section.Y+'px';
+    drafts.append(el('h2','draft-title','Unsubmitted'));
+    const list=el('div','record-list');
+    drafts.append(list);
+    const scene=document.getElementById('scene');
+    scene.append(drafts);
+    scene.style.height='auto';
+    scene.style.minHeight=c.board.h+'px';
+    for(const record of records.loaded?records.list('draft'):[]){
+      list.append(window.recordViews.listCard(record,'Edit',()=>openDraft(record)));
+    }
+    if(records.loaded && !list.childElementCount)list.append(el('p','record-empty','No unsubmitted records'));
+    const openHistory=()=>{historyQuery='';recordScroll.clear();go(R.history);};
+    if(window.heatMobile)window.heatMobile.recordHeader(openHistory);
+    else tip(c,'26809:3','Installation history',openHistory);
     const backIcon=c.nodes.find(n=>n.name==='svg'&&n.Y<95);
     if(backIcon?.element)c.click(backIcon,()=>inspect('Installation','This is the entry screen for the installation preview.'),'Back',28);
   }
@@ -1028,11 +1045,7 @@
       checkbox.append(artwork);
     }
     gatedAction(c,'Confirm & Submit',()=>Boolean(value.agree)&&(!activeKey||steps.every((_,i)=>done.has(i))),()=>{
-      if(activeKey){
-        const data=snapshot(),sn=value.outSN||value.sn;
-        const key='receipt-'+(receipts.size+1);
-        receipts.set(key,{...data,key,sn,name:value.model||'Heat pump',plant:''});
-      }
+      if(activeRecord){saveActive('submitted');resetEditor();}
       trail.length=0;
       go(P.finish,false);
     });
@@ -1134,6 +1147,10 @@
     }
     expectedId=null;lastId=board.id;ctx=build(board,root);ctx.firstNode=scene.firstChild;
     const c=ctx;
+    if(c.id===P.sn && activeRecord){saveActive();resetEditor();}
+    if(activeRecord && !enteringFromBack && !(c.id in hubStage) && !sourceDialogs.has(c.id) && !board.recordPage && c.id!==P.finish)
+      activeRecord.resume=c.id;
+    enteringFromBack=false;
     if(board.recordPage)recordView(c);
     else if(c.id===P.sn)snScreen(c);
     else if(c.id in hubStage)overview(c);
@@ -1167,6 +1184,7 @@
     }
   }
   document.addEventListener('heat:rendered',e=>mount(e.detail.board,e.detail.root));
+  records.ready.then(()=>{if(ctx?.id===P.sn || ctx?.id===R.history)redraw();});
   window.heatInteractions={mount};
   window.addEventListener('resize',()=>{if(modal)modal.style.zoom=window.heatRenderer.scale;});
   document.addEventListener('keydown',e=>{
