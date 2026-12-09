@@ -13,7 +13,7 @@ window.addEventListener('load', () => {
   if (navigator.connection?.saveData) return;
   const loadIcons = () => {
     const script = document.createElement('script');
-    script.src = '../screens/extra-icons.js?v=b2d4d92b67';
+    script.src = '../screens/extra-icons.js?v=de0122dcf9';
     script.fetchPriority = 'low';
     document.head.append(script);
   };

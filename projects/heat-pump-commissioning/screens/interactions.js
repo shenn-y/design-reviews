@@ -823,6 +823,11 @@
     mouseDragScroll(dialog.querySelector('.design-dialog-scroll'),'y');
   }
   const evidence=['Upload test photos','Enter a report reference','Enter test results'];
+  const evidenceIcons = {
+    'Upload test photos': {selected:'../assets/img-148c8922.svg', idle:'../assets/evidence-camera-idle.svg'},
+    'Enter a report reference': {selected:'../assets/evidence-report-selected.svg', idle:'../assets/img-0aa85c5b.svg'},
+    'Enter test results': {selected:'../assets/evidence-results-selected.svg', idle:'../assets/img-571eea9a.svg'}
+  };
   function cableCarousel(c){
     const source=c.coords.get('26805:3713'), track=source.element;
     const indicators=c.coords.get('26805:3708').element;
@@ -888,13 +893,16 @@
     for (const [i,label] of evidence.entries()) {
       const row=c.coords.get(list.children[i].id);
       const selected=activeChoice===label;
-      // Swap the original Pixso frame and radio artwork together on the same row.
-      const [background,radio]=row.children;
-      c.coords.get(background.id).element.querySelector('img').src=window.heatAsset(selected?'../assets/img-e65517a1.svg':'../assets/img-3c5d4039.svg');
+      const [background,radio,copy]=row.children;
+      const [heading,description]=copy.children;
+      const [icon,title]=heading.children;
+      c.coords.get(background.id).element.querySelector('img').src=window.heatAsset(selected?'../assets/img-8bf0525b.svg':'../assets/img-e102e4bc.svg');
       c.coords.get(radio.id).element.querySelector('img').src=window.heatAsset(selected?'../assets/img-363d3c79.svg':'../assets/img-a1737176.svg');
-      row.element.querySelectorAll('.design-text').forEach((node,j)=>{
-        node.style.color=j===0?(selected?'#141e3d':'rgba(20,30,61,.7)'):(selected?'rgba(20,30,61,.7)':'rgba(20,30,61,.4)');
-      });
+      c.coords.get(icon.id).element.querySelector('img').src=window.heatAsset(evidenceIcons[label][selected?'selected':'idle']);
+      c.coords.get(title.id).element.style.color=selected?'var(--ink)':'var(--secondary)';
+      const caption=c.coords.get(description.id).element;
+      caption.style.color=selected?'var(--secondary)':'var(--placeholder)';
+      caption.style.top=(heading.h+(selected?6:4))+'px';
       const button=btn('',()=>{value.evidence=label;redraw();},'ix-hit');
       Object.assign(button.style,{inset:'0',width:'100%',height:'100%'});
       button.setAttribute('role','radio');button.setAttribute('aria-checked',String(selected));button.setAttribute('aria-label',label);
