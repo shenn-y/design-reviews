@@ -461,8 +461,7 @@
         if(removed){control.element.hidden=true;control.element.style.display='none';}
         else control.element.style.top=map(control.y)+'px';
       }
-      const scene=document.getElementById('scene');
-      scene.style.height=map(Number(scene.dataset.contentHeight))+'px';
+      document.getElementById('scene').style.height=map(board.h)+'px';
     }
     return {id:board.id,board,root,nodes,coords,at,texts,hit,add,click,field,choice,date,update,radio,chip,place,changes,collapseAfter,adapt};
   }
@@ -946,7 +945,7 @@
     const detail=c.coords.get('26805:3275');
     if(!activeChoice){
       detail.element.hidden=true;
-      c.changes.push([detail.Y,detail.Y+detail.h]);
+      c.collapseAfter('26805:3072',detail);
     }else{
       const branches=[
         ['Additional note (optional)','e.g. This report covers the supply circuit for this unit'],

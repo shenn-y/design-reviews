@@ -56,12 +56,11 @@ html.keyboard-focus :focus-visible { outline: 2px solid #545963; outline-offset:
 #viewport::-webkit-scrollbar { display: none; }
 #scene { position: relative; overflow: clip; }
 #viewport.has-flow-footer #scene {
-  /* The mobile layout trims the mock navigation from the top of the scene. */
-  min-height: calc(100% + var(--scene-offset, 0px) + 1px);
   margin-bottom: 0;
 }
 #flow-footer {
   position: relative;
+  margin-top: 24px;
   height: calc(var(--flow-footer-height) - var(--bottom-trim, 0px));
 }
 #board.has-fixed-art #scene { isolation: isolate; }
@@ -1546,8 +1545,7 @@ window.checklistContent = {
         if(removed){control.element.hidden=true;control.element.style.display='none';}
         else control.element.style.top=map(control.y)+'px';
       }
-      const scene=document.getElementById('scene');
-      scene.style.height=map(Number(scene.dataset.contentHeight))+'px';
+      document.getElementById('scene').style.height=map(board.h)+'px';
     }
     return {id:board.id,board,root,nodes,coords,at,texts,hit,add,click,field,choice,date,update,radio,chip,place,changes,collapseAfter,adapt};
   }
@@ -2031,7 +2029,7 @@ window.checklistContent = {
     const detail=c.coords.get('26805:3275');
     if(!activeChoice){
       detail.element.hidden=true;
-      c.changes.push([detail.Y,detail.Y+detail.h]);
+      c.collapseAfter('26805:3072',detail);
     }else{
       const branches=[
         ['Additional note (optional)','e.g. This report covers the supply circuit for this unit'],
@@ -2649,7 +2647,7 @@ window.checklistContent = {
     Object.assign(scene.style, {width: px(board.w), height: px(board.h), minHeight:''});
     let header = 0;
     let footer = 0;
-    let contentHeight = board.h;
+    const contentSections = [];
     for (const node of board.children) {
       if (node === overlay?.scrim) break;
       if (node.visible === false) continue;
@@ -2668,18 +2666,16 @@ window.checklistContent = {
         bottomLayers.append(el);
         footer = Math.max(footer, board.h - node.y);
       } else if (location === 'flow') {
-        contentHeight = node.y;
         el.style.top = '0';
         flowFooter.style.setProperty('--flow-footer-height', px(board.h - node.y));
         flowFooter.append(el);
       } else {
         scene.append(el);
+        if (node.h > 0 && node.name !== 'bg') contentSections.push(el);
       }
     }
     flowFooter.hidden = !flowFooter.childElementCount;
     viewport.classList.toggle('has-flow-footer', !flowFooter.hidden);
-    scene.dataset.contentHeight = contentHeight;
-    scene.style.height = px(contentHeight);
     const fixedArt = backgroundLayers.childElementCount > 0;
     root.classList.toggle('has-fixed-art', fixedArt);
     if (fixedArt) {
@@ -2691,6 +2687,12 @@ window.checklistContent = {
     }
     if (overlay) renderOverlay(board, overlay, sheetScroll);
     document.dispatchEvent(new CustomEvent('heat:rendered', {detail: {board, id, root, viewport, scale}}));
+    if (!flowFooter.hidden) {
+      // Conditional fields and check groups have now expanded or collapsed.
+      const visible = contentSections.filter(el => !el.hidden && el.style.display !== 'none');
+      const end = Math.max(0, ...visible.map(el => parseFloat(el.style.top) + parseFloat(el.style.height)));
+      scene.style.height = px(end);
+    }
     viewport.scrollTop = options.fromApp && previousBackdrop?.id === id ? previousBackdrop.scroll : options.scrollTop || 0;
   }
 

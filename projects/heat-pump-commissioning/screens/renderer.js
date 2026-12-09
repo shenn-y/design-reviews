@@ -378,7 +378,7 @@
     Object.assign(scene.style, {width: px(board.w), height: px(board.h), minHeight:''});
     let header = 0;
     let footer = 0;
-    let contentHeight = board.h;
+    const contentSections = [];
     for (const node of board.children) {
       if (node === overlay?.scrim) break;
       if (node.visible === false) continue;
@@ -397,18 +397,16 @@
         bottomLayers.append(el);
         footer = Math.max(footer, board.h - node.y);
       } else if (location === 'flow') {
-        contentHeight = node.y;
         el.style.top = '0';
         flowFooter.style.setProperty('--flow-footer-height', px(board.h - node.y));
         flowFooter.append(el);
       } else {
         scene.append(el);
+        if (node.h > 0 && node.name !== 'bg') contentSections.push(el);
       }
     }
     flowFooter.hidden = !flowFooter.childElementCount;
     viewport.classList.toggle('has-flow-footer', !flowFooter.hidden);
-    scene.dataset.contentHeight = contentHeight;
-    scene.style.height = px(contentHeight);
     const fixedArt = backgroundLayers.childElementCount > 0;
     root.classList.toggle('has-fixed-art', fixedArt);
     if (fixedArt) {
@@ -420,6 +418,12 @@
     }
     if (overlay) renderOverlay(board, overlay, sheetScroll);
     document.dispatchEvent(new CustomEvent('heat:rendered', {detail: {board, id, root, viewport, scale}}));
+    if (!flowFooter.hidden) {
+      // Conditional fields and check groups have now expanded or collapsed.
+      const visible = contentSections.filter(el => !el.hidden && el.style.display !== 'none');
+      const end = Math.max(0, ...visible.map(el => parseFloat(el.style.top) + parseFloat(el.style.height)));
+      scene.style.height = px(end);
+    }
     viewport.scrollTop = options.fromApp && previousBackdrop?.id === id ? previousBackdrop.scroll : options.scrollTop || 0;
   }
 
