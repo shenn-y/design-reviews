@@ -14,7 +14,7 @@
   function sampleRecord(key) {
     const fields = {
       sn:sampleSN, outSN:sampleSN, model:'STU1-C16R290', address:'Replace with the actual installation address',
-      installDate:'2026/10/01', commissionDate:'2026/11/01', indoor:'Yes', inModel:'STU1-C16R290', inSN:'DEMO-INDOOR-001',
+      installDate:'2026/10/01', commissionDate:'2026/11/01', indoor:'Yes', inModel:'STN1-C02', inSN:'DEMO-INDOOR-001',
       username:'Admin_howie', engineer:'Admin_howie', phone:'+49 151 2345 6789', company:'SunVolt Energy GmbH', email:'installer@solax.eu',
       reviewNotes:'External Circulation Pump、Room Thermostat、External Heat Source、Smart Grid SignalExternal Circulation Pump、Room Thermostat、External Heat Source、Smart Grid Signal',
       training:'Yes', trainingCode:'**********', zones:'2 zones', emitter1:'Underfloor', emitter2:'Radiators',

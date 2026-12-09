@@ -23,6 +23,10 @@ body .ix-hit.ix-radio.on:before{border:1.5px solid var(--ink);background:radial-
 .ix-native-radio{z-index:5;margin:0;opacity:0;cursor:pointer}
 .ix-chip-mark{position:absolute;right:0;top:-1px;pointer-events:none}
 .ix-sheet.ix-select-sheet h2,.ix-sheet.ix-date-sheet h2{height:56px;min-height:56px;border:0;display:grid;place-items:center;padding:0}
+@media (prefers-reduced-motion:no-preference){
+  .ix-select-sheet{animation:select-sheet-in 180ms ease-out}
+  @keyframes select-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+}
 .ix-select-sheet .ix-opt{height:56px;font:400 16px/24px Roboto,Inter,sans-serif;position:relative;color:var(--secondary)}
 .ix-select-sheet .ix-opt+.ix-opt::before{content:'';position:absolute;top:0;left:16px;right:16px;height:.5px;background:var(--img-cfbdd7be,url('../assets/img-cfbdd7be.svg')) center/100% 100%}
 .ix-select-sheet .ix-opt[aria-checked=true]{color:var(--ink)}

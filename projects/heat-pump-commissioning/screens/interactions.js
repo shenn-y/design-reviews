@@ -28,6 +28,8 @@
   const applicableCheck=(name,fields)=>name!=='Indoor service clearance'||fields.indoor!=='No';
   const photos=['Installation site','Water circuit overview','Electrical protection','On-site readings','Additional close-ups'];
   const personnelFields = {engineer:'Commissioning Engineer',phone:'Contact phone',company:'Company'};
+  const outdoorModels = ['STU1-C16R290', 'STU1-C12R290', 'STU1-C10R290'];
+  const indoorModels = ['STN1-C02', 'STN1-C01', 'STN1-C03'];
   const appAccount = window.heatAccount || {username:'Admin_howie'};
   const value=Object.create(null), media=new Map(), checks=new Map(), done=new Set(), trail=[];
   const sessions=new Map(), receipts=new Map();
@@ -306,7 +308,7 @@
         if(transient)return;
         value[key]=numeric?input.value.replace(/[^0-9.,-]/g,''):input.value;
         if(numeric&&input.value!==value[key])input.value=value[key];
-        if((key in personnelFields || ['address','model','outSN'].includes(key))&&!value[key].trim())done.delete(0);
+        if((key in personnelFields || ['address','outSN'].includes(key))&&!value[key].trim())done.delete(0);
       };
       input.onkeydown=e=>{
         if(e.isComposing||e.keyCode===229)return;
@@ -491,6 +493,26 @@
     c.click(submit,()=>go(P.review)).disabled=!ready;
     bindTop(c,P.sn);
   }
+  function modelChoice(c,key,label,models){
+    const text=c.at(models[0]);
+    const trigger=c.click(text,()=>{
+      const current=value[key];
+      const options=current&&!models.includes(current)?[current,...models]:models;
+      picker(label,options,current,selected=>{
+        value[key]=selected;
+        display();
+      });
+    },label,66);
+    trigger.setAttribute('aria-haspopup','dialog');
+    function display(){
+      const selected=value[key];
+      c.update(text,selected||'Please Select');
+      text.element.style.width='calc(100% - 24px)';
+      text.element.style.color=selected?'var(--secondary)':'var(--placeholder)';
+      trigger.setAttribute('aria-description',selected||'Please Select');
+    }
+    display();
+  }
   function device(c){
     if([P.outTip,P.inTip].includes(c.id)){c.add('I got it',dismissSource);return;}
     bindTop(c,P.hub);
@@ -517,14 +539,17 @@
       });return;
     }
     if(c.id===P.equipment){
-      const fields=[['STU1-C16R290','model','Outdoor unit model'],['DEMO-OUTDOOR-001','outSN','Outdoor unit SN'],['STN1-C02','inModel','Indoor unit model'],['DEMO-INDOOR-001','inSN','Indoor unit SN']];
-      for(const [t,k,l] of fields)c.field(c.at(t),k,l,{initial:k==='outSN'?(value.sn||''):'',w:k.endsWith('SN')?245:279});
+      modelChoice(c,'model','Outdoor unit model',outdoorModels);
+      c.field(c.at('DEMO-OUTDOOR-001'),'outSN','Outdoor unit SN',{initial:value.sn||'',w:245});
+      modelChoice(c,'inModel','Indoor unit model',indoorModels);
+      c.field(c.at('DEMO-INDOOR-001'),'inSN','Indoor unit SN',{w:245});
       for(const option of ['Yes','No'])c.radio(c.at(option),'indoor','Indoor unit included?');
       if(value.indoor!=='Yes')c.collapseAfter('26804:239','26804:268');
       tip(c,'26804:689','Outdoor unit SN tips',()=>go(P.outTip));tip(c,'26804:692','Indoor unit SN tips',()=>go(P.inTip));
       c.nodes.filter(n=>/scan/i.test(n.name)&&n.element&&n.w>=16&&n.w<42).forEach(n=>c.click(n,()=>{const k=n.Y<500?'outSN':'inSN';value[k]=k==='outSN'?'DEMO-OUTDOOR-002':'DEMO-INDOOR-002';redraw();toast('Sample SN filled in');},n.Y<500?'Scan outdoor SN':'Scan indoor SN',32));
       c.add('Next',()=>{
-        if(!value.model?.trim()||!value.outSN?.trim())return toast('Enter the outdoor unit model and SN');
+        if(!value.model)return toast('Select the outdoor unit model');
+        if(!value.outSN?.trim())return toast('Enter the outdoor unit SN');
         go(P.engineer);
       });return;
     }
@@ -848,7 +873,14 @@
     c.field(c.at('100'),'wireSize','Supply conductor cross-section',{numeric:true,w:190});
     c.field(c.at('40'),'breaker','Circuit breaker rating',{numeric:true,w:190});
     c.choice(c.at('Type B'),'rcd','RCD type',['Type A','Type B','Other / per manual'],'Type B');
-    tip(c,'26805:2954','Cable recommendations',()=>go(P.cables));
+    if(value.model && value.model!==outdoorModels[0]){
+      c.update(c.at(outdoorModels[0]),value.model);
+      c.update(c.coords.get('26805:2800'),'No reference values are available for this model.');
+      for(const id of ['26805:2961','26805:2971','26805:2976','26805:2981'])c.update(c.coords.get(id),'—');
+      c.coords.get('26805:2954').element.hidden=true;
+    }else{
+      tip(c,'26805:2954','Cable recommendations',()=>go(P.cables));
+    }
     const list=c.coords.get('26805:3080');
     list.element.setAttribute('role','radiogroup');
     list.element.setAttribute('aria-label','Electrical test evidence');
@@ -1001,8 +1033,8 @@
         variant=P.filledAddress;break;
       }
       case P.equipment:
-        fill({model:'STU1-C16R290',outSN:value.sn||'DEMO-OUTDOOR-001',indoor:'Yes'});
-        if(value.indoor==='Yes')fill({inModel:'STN1-C02',inSN:'DEMO-INDOOR-001'});
+        fill({model:outdoorModels[0],outSN:value.sn||'DEMO-OUTDOOR-001',indoor:'Yes'});
+        if(value.indoor==='Yes')fill({inModel:indoorModels[0],inSN:'DEMO-INDOOR-001'});
         break;
       case P.engineer:
         fill({engineer:value.username,phone:'+49 151 2345 6789',company:'SunVolt Energy GmbH',email:'installer@solax.eu',training:'Yes'});
