@@ -4,6 +4,7 @@
   const root = document.getElementById('board');
   const viewport = document.getElementById('viewport');
   const scene = document.getElementById('scene');
+  const flowFooter = document.getElementById('flow-footer');
   const backgroundLayers = document.getElementById('background-layers');
   const topLayers = document.getElementById('top-layers');
   const bottomLayers = document.getElementById('bottom-layers');
@@ -176,8 +177,10 @@
     if (/^(top|导航栏|状态栏)$/i.test(node.name) && top <= 12 && node.h <= 128) return 'top';
     if (node.name === 'svg 1' && board.name === 'SN填写界面' && top < 88) return 'top';
     if (node.name === '容器 3220' && node.h === 3 && top < 110) return 'top';
-    if (/^(底部栏|Home Indicator|bottom)$/i.test(node.name) && Math.abs(endGap) <= 4) return 'bottom';
-    if (/^组合 151[78]$/.test(node.name) && node.h <= 60 && endGap >= 0 && endGap <= 36) return 'bottom';
+    if (/^(底部栏|Home Indicator)$/i.test(node.name)) return 'bottom';
+    if (node.name === 'bottom' && Math.abs(endGap) <= 4) return 'bottom';
+    const action = node.children?.find(child => child.name === 'Button / primary');
+    if (action?.children?.some(label => /^(Next|Completed|Submit|Confirm & Submit)$/i.test(label.text))) return 'flow';
     return '';
   }
 
@@ -367,6 +370,7 @@
       return;
     }
     scene.replaceChildren();
+    flowFooter.replaceChildren();
     backgroundLayers.replaceChildren();
     topLayers.replaceChildren();
     bottomLayers.replaceChildren();
@@ -374,6 +378,7 @@
     Object.assign(scene.style, {width: px(board.w), height: px(board.h), minHeight:''});
     let header = 0;
     let footer = 0;
+    let contentHeight = board.h;
     for (const node of board.children) {
       if (node === overlay?.scrim) break;
       if (node.visible === false) continue;
@@ -391,10 +396,19 @@
         el.style.bottom = px(distance);
         bottomLayers.append(el);
         footer = Math.max(footer, board.h - node.y);
+      } else if (location === 'flow') {
+        contentHeight = node.y;
+        el.style.top = '0';
+        flowFooter.style.setProperty('--flow-footer-height', px(board.h - node.y));
+        flowFooter.append(el);
       } else {
         scene.append(el);
       }
     }
+    flowFooter.hidden = !flowFooter.childElementCount;
+    viewport.classList.toggle('has-flow-footer', !flowFooter.hidden);
+    scene.dataset.contentHeight = contentHeight;
+    scene.style.height = px(contentHeight);
     const fixedArt = backgroundLayers.childElementCount > 0;
     root.classList.toggle('has-fixed-art', fixedArt);
     if (fixedArt) {

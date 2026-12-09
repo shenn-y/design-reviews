@@ -31,6 +31,15 @@ html.keyboard-focus :focus-visible { outline: 2px solid #545963; outline-offset:
 }
 #viewport::-webkit-scrollbar { display: none; }
 #scene { position: relative; overflow: clip; }
+#viewport.has-flow-footer #scene {
+  /* The mobile layout trims the mock navigation from the top of the scene. */
+  min-height: calc(100% + var(--scene-offset, 0px) + 1px);
+  margin-bottom: 0;
+}
+#flow-footer {
+  position: relative;
+  height: calc(var(--flow-footer-height) - var(--bottom-trim, 0px));
+}
 #board.has-fixed-art #scene { isolation: isolate; }
 .overview-step-heading { z-index: -1; pointer-events: none; }
 .overview-step-line { z-index: -2; pointer-events: none; }

@@ -339,7 +339,16 @@
     }
     function hit(x,y,w,h,label,fn,n){const b=btn('',fn,'ix-hit');b.setAttribute('aria-label',label);return place(b,x,y,w,h,n);}
     function click(n,fn,label=n?.text,limit=68){
-      if(!n)return;const a=outer(n,limit);return hit(a.X,a.Y,a.w,a.h,label,fn,n);
+      if(!n)return;
+      const a=outer(n,limit);
+      if(a.element?.closest('#flow-footer')){
+        const button=btn('',fn,'ix-hit');
+        button.setAttribute('aria-label',label);
+        Object.assign(button.style,{inset:'0',width:'100%',height:'100%'});
+        a.element.append(button);
+        return button;
+      }
+      return hit(a.X,a.Y,a.w,a.h,label,fn,n);
     }
     function add(label,fn,i=0){return click(at(label,i),fn,label);}
     function update(n,text){const t=n?.element?.querySelector('.text-content');if(t)t.textContent=text;}
@@ -434,7 +443,7 @@
       if(!changes.length)return;
       const map=y=>changes.reduce((v,[start,end,extra])=>v+(extra? (y>=start?extra:0):-Math.max(0,Math.min(y,end)-start)),y);
       for(const n of nodes){
-        if(!n.element||n.element.closest('#top-layers,#bottom-layers'))continue;
+        if(!n.element||n.element.closest('#top-layers,#bottom-layers,#flow-footer'))continue;
         if(changes.some(([s,e,d])=>!d&&n.Y>=s&&n.Y+n.h<=e+.1)){n.element.style.display='none';continue;}
         if(n.transform||n.rotation)continue;
         const delta=map(n.Y)-n.Y-(n.parent?(map(n.parent.Y)-n.parent.Y):0);
@@ -452,7 +461,8 @@
         if(removed){control.element.hidden=true;control.element.style.display='none';}
         else control.element.style.top=map(control.y)+'px';
       }
-      document.getElementById('scene').style.height=map(board.h)+'px';
+      const scene=document.getElementById('scene');
+      scene.style.height=map(Number(scene.dataset.contentHeight))+'px';
     }
     return {id:board.id,board,root,nodes,coords,at,texts,hit,add,click,field,choice,date,update,radio,chip,place,changes,collapseAfter,adapt};
   }
