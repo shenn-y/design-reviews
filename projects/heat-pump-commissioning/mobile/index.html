@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>热泵首次安装登记 · 手机版</title>
+  <meta name="theme-color" content="#cde9fb">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>热泵首次安装登记 · 手机版</title>
 <link rel="icon" href="data:,">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -330,12 +332,13 @@ body .ix-input:disabled {
 .mobile-inline-back { text-align: left; }
 
 /* The background reaches the physical edges. The interactive screen stays in the safe area. */
-#mobile-backdrop { position:fixed; inset:0; background:var(--mobile-base,#f6f8fa); pointer-events:none; }
-#mobile-backdrop::before {
-  content:''; display:block; width:100%;
+:root, body { background-color:var(--mobile-edge,#cde9fb); }
+body { background-image:linear-gradient(var(--mobile-base,#f6f8fa),var(--mobile-base,#f6f8fa)); }
+#mobile-backdrop {
+  position:fixed; inset:0 0 auto; pointer-events:none;
   height:calc(var(--safe-top) + var(--gradient-height,64vw));
-  background:var(--mobile-gradient,none);
-  opacity:var(--gradient-opacity,1);
+  background-color:var(--mobile-edge,#cde9fb);
+  background-image:var(--mobile-gradient,linear-gradient(#cde9fb,#f6f8fa 96%));
 }
 #board { background:transparent !important; }
 #background-layers > [data-name="bg"], #scene > [data-name="bg"] { visibility:hidden; }
@@ -355,8 +358,6 @@ body .ix-input:disabled {
 #mobile-demo-fill:focus-visible { outline:2px solid #4787cf; outline-offset:-3px; }
 
 </style>
-<meta name="theme-color" content="#f6f8fa">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
   <div id="mobile-backdrop" aria-hidden="true"></div><div id="mobile-screen"><main id="board" aria-label="Heat pump installation">
@@ -466,25 +467,43 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
   const screen = document.getElementById('mobile-screen');
   const backdrop = document.getElementById('mobile-backdrop');
   const theme = document.querySelector('meta[name="theme-color"]');
+  const rootStyle = document.documentElement.style;
   let backgroundBoard;
 
   function updateBackground() {
     if (!backgroundBoard) return;
-    const bg = backgroundBoard.children.find(n=>n.name==='bg');
+    // The mobile entry shares the address form's blue header, including behind its QR sheet.
+    const headerBoard = backgroundBoard.id==='26792:145804'
+      ? window.boards.find(board=>board.id==='26792:146627') : backgroundBoard;
+    const bg = headerBoard.children.find(n=>n.name==='bg');
     const base = backgroundBoard.fill || '#f6f8fa';
-    backdrop.style.setProperty('--mobile-base',base);
-    backdrop.style.setProperty('--mobile-gradient',bg?.fill || 'none');
-    backdrop.style.setProperty('--gradient-opacity',bg?.opacity ?? 1);
+    rootStyle.setProperty('--mobile-base',base);
     const width = screen.clientWidth;
-    const gradientHeight = bg ? width * bg.h / backgroundBoard.w : 0;
-    backdrop.style.setProperty('--gradient-height',gradientHeight+'px');
+    const gradientHeight = bg ? width * bg.h / headerBoard.w : 0;
+    backdrop.hidden = !bg;
+    rootStyle.setProperty('--gradient-height',gradientHeight+'px');
 
-    // Browser chrome accepts one color. Sample the top center of the Pixso gradient.
+    // Flatten translucent Pixso stops onto their design base so a blue backing
+    // can tint Safari without changing the gradient painted inside the page.
     const ctx = tintContext;
+    function pixelColor() {
+      return '#'+Array.from(ctx.getImageData(0,0,1,1).data.slice(0,3),n=>n.toString(16).padStart(2,'0')).join('');
+    }
+    const gradient = bg?.fill.replace(/#[\da-f]{6}/ig,color=>{
+      if (bg.opacity==null || bg.opacity===1) return color;
+      ctx.fillStyle=base;
+      ctx.fillRect(0,0,1,1);
+      ctx.globalAlpha=bg.opacity;
+      ctx.fillStyle=color;
+      ctx.fillRect(0,0,1,1);
+      ctx.globalAlpha=1;
+      return pixelColor();
+    }) || 'none';
+    rootStyle.setProperty('--mobile-gradient',gradient);
     ctx.fillStyle = base;
     ctx.fillRect(0,0,1,1);
     if (bg && gradientHeight) {
-      const stops = [...bg.fill.matchAll(/(#[\da-f]{6})\s+(-?[\d.]+)%/ig)];
+      const stops = [...gradient.matchAll(/(#[\da-f]{6})\s+(-?[\d.]+)%/ig)];
       if (stops.length>=2) {
         const angle = parseFloat(bg.fill.slice('linear-gradient('.length))*Math.PI/180;
         const x = Math.abs(Math.sin(angle))*width;
@@ -495,7 +514,7 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
           const a=parseInt(stops[0][1].slice(i,i+2),16), b=parseInt(stops[1][1].slice(i,i+2),16);
           return Math.round(a+(b-a)*mix);
         });
-        ctx.fillStyle='rgba('+color.join(',')+','+(bg.opacity??1)+')';
+        ctx.fillStyle='rgb('+color.join(',')+')';
         ctx.fillRect(0,0,1,1);
       }
     }
@@ -504,10 +523,9 @@ const mobileAssets = {"img-7cfc36c6.svg":"data:image/svg+xml;base64,PHN2ZyB2aWV3
     ctx.fillStyle='rgba(0,0,0,0.6)';
     if (hasSheet) ctx.fillRect(0,0,1,1);
     if (document.querySelector('.ix-modal')) ctx.fillRect(0,0,1,1);
-    const rgb=ctx.getImageData(0,0,1,1).data;
-    const tint='#'+Array.from(rgb.slice(0,3),n=>n.toString(16).padStart(2,'0')).join('');
+    const tint=pixelColor();
     if (theme.content!==tint) theme.content=tint;
-    document.documentElement.style.backgroundColor=tint;
+    rootStyle.setProperty('--mobile-edge',tint);
   }
   const swatch=document.createElement('canvas');
   swatch.width=swatch.height=1;
