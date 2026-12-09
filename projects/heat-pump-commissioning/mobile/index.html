@@ -354,16 +354,18 @@ body .ix-input:disabled {
 #mobile-screen {
   position: fixed;
   inset:var(--safe-top) env(safe-area-inset-right,0px) var(--safe-bottom) env(safe-area-inset-left,0px);
-  overflow: hidden;
+  overflow:clip;
 }
 @supports (height: 100dvh) {
   #mobile-screen { height:calc(100dvh - var(--safe-top) - var(--safe-bottom)); }
 }
+#viewport { top:var(--mobile-nav-height,0px); }
 #scene {
-  margin-top: calc(0px - var(--scene-offset, 88px));
-  margin-bottom: calc(0px - var(--bottom-trim, 22px));
+  margin-top:calc(-44px - var(--mobile-nav-height,0px));
+  margin-bottom:calc(0px - var(--bottom-trim,22px));
 }
-#top-layers, .ix-home, .record-home { display: none !important; }
+#board[data-mobile-record] #scene { margin-top:0; }
+.ix-home, .record-home { display:none !important; }
 #bottom-layers { bottom: calc(0px - var(--bottom-trim, 22px)); }
 #board.has-fixed-art #viewport {
   clip-path: inset(0 0 max(0px, calc(var(--footer-height) - var(--bottom-trim, 22px))));
@@ -372,11 +374,6 @@ body .ix-input:disabled {
 .record-page { padding-top: 16px; padding-bottom: 36px; }
 .record-sheet-footer { height: 80px; padding-bottom: 12px; }
 .ix-modal { padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
-.mobile-inline-back {
-  border: 0; background: transparent; color: #141e3d; cursor: pointer;
-  font: 500 14px/20px Inter, sans-serif; z-index: 5; padding: 0 4px;
-}
-.mobile-inline-back { text-align: left; }
 
 /* Use the current page's top color for system chrome and overscroll. Paint
    the page separately so its neutral base does not override that color. */
@@ -407,10 +404,10 @@ body[data-progress] {
   background-color:var(--mobile-edge,#f6f8fa);
   z-index:11; pointer-events:none;
 }
-#board { background:transparent !important; }
+#board { overflow:clip; background:transparent !important; }
 #background-layers > [data-name="bg"], #scene > [data-name="bg"] { visibility:hidden; }
 #mobile-screen[data-dimmed] { box-shadow:0 0 0 150vmax rgba(0,0,0,.6); }
-#mobile-dock { position:absolute; z-index:4; inset:8px 0 min(80px,14%); pointer-events:none; }
+#mobile-dock { position:absolute; z-index:4; inset:calc(var(--mobile-dock-offset,0px) + 8px) 0 min(80px,14%); pointer-events:none; }
 #mobile-demo-fill {
   position:absolute; top:0; left:0; pointer-events:auto; touch-action:none;
   user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
@@ -424,17 +421,13 @@ body[data-progress] {
 #mobile-demo-fill[data-dragging] { border-radius:10px; cursor:grabbing; }
 #mobile-demo-fill:focus-visible { outline:2px solid #4787cf; outline-offset:-3px; }
 
-/* The two record entry points keep their business navigation inside the safe area. */
-#top-layers:has(.mobile-record-header) { display:block !important; }
-.mobile-record-header { position:relative; height:44px; text-align:center; color:#141e3d; }
-.mobile-record-header strong { display:block; padding-top:8px; font:500 18px/21px Roboto, sans-serif; }
-.mobile-record-header button {
-  position:absolute; top:0; left:1px; width:44px; height:44px; border:0; padding:0;
+#top-layers { bottom:auto; height:var(--mobile-nav-height,0px); }
+.mobile-nav-hit {
+  position:absolute; top:0; left:3px; width:46px; height:44px; border:0; padding:0;
   background:transparent; pointer-events:auto; cursor:pointer;
 }
-.mobile-record-header .history-entry { left:auto; right:5px; }
-.mobile-record-header img { position:absolute; top:8px; left:11px; width:22px; height:22px; }
-.record-page.record-history { padding-top:52px; }
+.mobile-nav-hit.history-entry { left:auto; right:5px; }
+.record-page.record-history { padding-top:8px; }
 
 </style>
 </head>
@@ -549,9 +542,9 @@ document.documentElement.style.setProperty('--img-cfbdd7be', 'url("'+heatMedia['
 })();
 
 (() => {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   let current;
   let backAction;
+  let historyAction;
   let correcting = false;
   const bottomTrim = 22;
   const screen = document.getElementById('mobile-screen');
@@ -647,6 +640,7 @@ document.documentElement.style.setProperty('--img-cfbdd7be', 'url("'+heatMedia['
   function back() {
     if (document.querySelector('.ix-modal, #board.has-modal')) current.dismiss();
     else if (current.isFinish) current.finishBack();
+    else if (current.isHome) history.back();
     else backAction?.();
   }
   window.addEventListener('popstate', () => {
@@ -654,52 +648,61 @@ document.documentElement.style.setProperty('--img-cfbdd7be', 'url("'+heatMedia['
     else if (needsBack()) back();
     syncHistory();
   });
-  function recordHeader(openHistory) {
-    const bar=document.createElement('header');
-    bar.className='mobile-record-header';
+  function navButton(label, action) {
     const button=document.createElement('button');
     button.type='button';
-    button.setAttribute('aria-label',openHistory?'Installation history':'Back');
-    button.onclick=openHistory||back;
-    const icon=document.createElement('img');
-    icon.alt='';
-    icon.src=window.heatAsset(openHistory?'../assets/img-ea747c66.svg':'../assets/img-2c59a4b7.svg');
-    button.append(icon);
-    if(openHistory)button.className='history-entry';
-    else {
-      const title=document.createElement('strong');
-      title.textContent='History';
-      bar.append(title);
+    button.className='mobile-nav-hit';
+    button.setAttribute('aria-label',label);
+    button.onclick=action;
+    return button;
+  }
+  function mountNavigation(c) {
+    const layers=document.getElementById('top-layers');
+    const header=c.board.children.find(node=>node.name==='top'||node.name==='导航栏');
+    const steps=c.board.children.find(node=>node.name==='容器 3220'&&node.y<110&&node.h===3&&node.children?.length);
+    const statusHeight=44;
+    const headerHeight=(steps ? steps.y+steps.h : header?.h || statusHeight)-statusHeight;
+    c.root.toggleAttribute('data-mobile-record',Boolean(c.board.recordPage));
+    c.root.style.setProperty('--mobile-nav-height',headerHeight+'px');
+    screen.style.setProperty('--mobile-dock-offset',(headerHeight/c.board.w*100)+'vw');
+    if (!header) return;
+
+    // Align the Pixso coordinates to the bottom of the phone's real status bar.
+    const renderLayer=node=>{
+      const element=window.heatRenderer.makeNode(node);
+      element.style.top=(node.y-statusHeight)+'px';
+      layers.append(element);
+      return element;
+    };
+    const navigation=renderLayer(header);
+    navigation.querySelector('[data-name="➤状态栏"]')?.remove();
+    layers.append(navButton('Back',back));
+    if (steps) {
+      const strip=renderLayer(steps);
+      const active=steps.children.findIndex(node=>node.fill==='rgba(20,30,61,1)');
+      strip.setAttribute('role','img');
+      strip.setAttribute('aria-label','Step '+(active+1)+' of '+steps.children.length);
     }
-    bar.append(button);
-    document.getElementById('top-layers').append(bar);
+    if (current.isHome) {
+      const icon=c.board.children.find(node=>node.name==='svg 1'&&node.y<88);
+      renderLayer(icon);
+      const entry=navButton('Installation history',historyAction);
+      entry.classList.add('history-entry');
+      layers.append(entry);
+    }
   }
   function mounted(c, options) {
     current = options;
     document.body.toggleAttribute('data-progress',options.isProgress);
     if (!c.root.classList.contains('has-modal')) {
-      const isRecord = Boolean(c.board.recordPage);
-      const hasStepStrip = c.board.children.some(n=>n.name==='容器 3220' && n.y<110 && n.h===3);
-      const trim = options.isHome ? 44 : isRecord ? 0 : hasStepStrip ? 100 : 88;
-      const inlineBack = standalone && !options.isHome && !options.isFinish && c.board.recordPage!=='history';
-      c.root.style.setProperty('--scene-offset', (trim - (inlineBack && !isRecord ? 40 : 0)) + 'px');
       c.root.style.setProperty('--bottom-trim', bottomTrim + 'px');
-      if (inlineBack) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'mobile-inline-back';
-        button.textContent = '‹ Back';
-        button.setAttribute('aria-label', 'Back');
-        button.onclick = back;
-        if (isRecord) c.root.querySelector('.record-page').prepend(button);
-        else c.place(button, 12, trim-40, 72, 40);
-      }
+      mountNavigation(c);
     }
     syncHistory();
   }
   window.heatMobile = {
     isHome: n => /^(?:底部栏|home indicator)$/i.test(n.name?.trim()),
-    bottomTrim, mounted, recordHeader, bindBack: fn => { backAction=fn; },
+    bottomTrim, mounted, recordHeader: fn => { historyAction=fn; }, bindBack: fn => { backAction=fn; },
     syncHistory() { updateBackground(); syncHistory(); },
     setDemoAction: fn => window.setMobileDemoAction(fn)
   };
@@ -2304,7 +2307,7 @@ window.checklistContent = {
         fillPhoto(checkName);
         if(pendingResult==='Issue found'&&!stagedResult)stagedResult='Demo: recheck this item before handover.';
         window.heatRenderer.render(id,{force:true,checkResult:pendingResult});
-        toast('Demo data filled for this page');return;
+        return;
       case P.electrical:
         fill({phase:'Single phase',wireSize:'6',breaker:'40',rcd:'Type B',evidence:evidence[0]});
         if(value.evidence===evidence[0]){
@@ -2321,7 +2324,6 @@ window.checklistContent = {
       case P.review: fill({reviewNotes:'Demo record ready for review.'});break;
     }
     if(variant===id)redraw();else go(variant,false);
-    toast('Demo data filled for this page');
   }
   window.addEventListener('message',event=>{
     if(event.source!==parent||parent===window||(location.protocol!=='file:'&&event.origin!==location.origin))return;

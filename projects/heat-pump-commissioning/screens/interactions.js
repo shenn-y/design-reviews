@@ -1110,7 +1110,7 @@
         fillPhoto(checkName);
         if(pendingResult==='Issue found'&&!stagedResult)stagedResult='Demo: recheck this item before handover.';
         window.heatRenderer.render(id,{force:true,checkResult:pendingResult});
-        toast('Demo data filled for this page');return;
+        return;
       case P.electrical:
         fill({phase:'Single phase',wireSize:'6',breaker:'40',rcd:'Type B',evidence:evidence[0]});
         if(value.evidence===evidence[0]){
@@ -1127,7 +1127,6 @@
       case P.review: fill({reviewNotes:'Demo record ready for review.'});break;
     }
     if(variant===id)redraw();else go(variant,false);
-    toast('Demo data filled for this page');
   }
   window.addEventListener('message',event=>{
     if(event.source!==parent||parent===window||(location.protocol!=='file:'&&event.origin!==location.origin))return;
