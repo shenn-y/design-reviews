@@ -27,6 +27,8 @@
   ];
   const applicableCheck=(name,fields)=>name!=='Indoor service clearance'||fields.indoor!=='No';
   const photos=['Installation site','Water circuit overview','Electrical protection','On-site readings','Additional close-ups'];
+  const personnelFields = {engineer:'Commissioning Engineer',phone:'Contact phone',company:'Company'};
+  const appAccount = window.heatAccount || {username:'Admin_howie'};
   const value=Object.create(null), media=new Map(), checks=new Map(), done=new Set(), trail=[];
   const sessions=new Map(), receipts=new Map();
   let activeKey='';
@@ -113,7 +115,7 @@
       nameplate:indoor=>go(indoor?P.inTip:P.outTip),
       openGroup:name=>{viewedGroup=name;go(R.group);},
       preview:(title,src)=>{
-        const panel=sheet(title,true),img=el('img');img.src=src;img.alt=title;
+        const panel=sheet(title,true),img=el('img');img.src=window.heatAsset(src);img.alt=title;
         panel.append(img);actions(panel,[['Close',close]]);
       }
     });
@@ -157,6 +159,7 @@
     original.inert = false;
     if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true});
     lastTrigger=null;
+    window.heatMobile?.syncHistory();
     notifyDemoState();
   }
   function sheet(title, centered=false){
@@ -169,6 +172,7 @@
     const content=el('div','ix-sheet-body');
     panel.append(el('h2','',title),content);
     modal.append(panel);document.body.append(modal);
+    window.heatMobile?.syncHistory();
     notifyDemoState();
     // Keep the sheet in the same logical coordinate system as the design.
     modal.style.zoom=window.heatRenderer.scale;
@@ -233,7 +237,7 @@
   }
   function photo(key,index=null){
     const panel=sheet(index==null?'Add photo':key), pictures=media.get(key)||[], current=index==null?null:pictures[index];
-    if(current){const img=el('img');img.src=current;img.alt=key;panel.append(img);}
+    if(current){const img=el('img');img.src=window.heatAsset(current);img.alt=key;panel.append(img);}
     function choose(capture){
       const input=el('input');input.type='file';input.accept='image/*';if(capture)input.setAttribute('capture','environment');
       input.onchange=()=>{
@@ -302,13 +306,18 @@
         if(transient)return;
         value[key]=numeric?input.value.replace(/[^0-9.,-]/g,''):input.value;
         if(numeric&&input.value!==value[key])input.value=value[key];
-        if(['address','model','outSN','phone'].includes(key)&&!value[key].trim())done.delete(0);
+        if((key in personnelFields || ['address','model','outSN'].includes(key))&&!value[key].trim())done.delete(0);
       };
       input.onkeydown=e=>{
         if(e.isComposing||e.keyCode===229)return;
         if(e.key==='Escape'){e.stopPropagation();input.blur();}
         else if(e.key==='Enter'&&!multiline)input.blur();
       };
+      if(options.fullBox){
+        input.style.paddingInline=n.x+'px';
+        input.style.color=n.color;
+        return place(input,n.parent.X,n.parent.Y,n.parent.w,n.parent.h,n);
+      }
       return place(input,n.X,n.Y-(multiline?0:6),Math.min(w,355-n.X),multiline?(options.h||64):Math.max(29,(n.h||16)+12),n);
     }
     function showChoice(n,current) {
@@ -336,7 +345,7 @@
       const pair=row.parent;
       const sample=pair.children.flatMap(option=>option.children||[]).find(icon=>icon.name===(selected?'1':'0')&&icon.asset);
       const art=row.element.querySelector('img');
-      if(art&&sample)art.src=sample.asset;
+      if(art&&sample)art.src=window.heatAsset(sample.asset);
       n.element.style.color=selected?'var(--ink)':'var(--secondary)';
       const input=el('input','ix-native-radio');
       input.type='radio';input.name=key;input.checked=selected;
@@ -355,7 +364,7 @@
       let mark=a.element.querySelector('[data-name="容器 25"]');
       if(selected&&!mark){
         mark=el('img','ix-chip-mark');mark.alt='';
-        mark.src=accessory?'../assets/img-1b0656ef.svg':'../assets/img-5b5b1ee2.svg';
+        mark.src=window.heatAsset(accessory?'../assets/img-1b0656ef.svg':'../assets/img-5b5b1ee2.svg');
         mark.width=accessory?12:17;mark.height=accessory?12:11;
         a.element.append(mark);
       }
@@ -400,6 +409,10 @@
     if(recordScroll.has(target))window.heatRenderer.viewport.scrollTop=recordScroll.get(target);
   }
   function bindTop(c,fallback){
+    if(window.heatMobile){
+      window.heatMobile.bindBack(()=>back(fallback));
+      return;
+    }
     const top=c.nodes.find(n=>n.element?.closest('#top-layers')&&n.Y<90);
     c.hit(3,43,46,45,'Back',()=>back(fallback),top);
   }
@@ -426,11 +439,17 @@
         showRecord(draft?{...sample,...draft,sn:draft.fields.outSN||sn}:sample);
       },n);
     });
-    tip(c,'26809:3','Installation history',()=>{
+    const openHistory=()=>{
       historyQuery='';recordScroll.clear();go(R.history);
-    });
+    };
+    if(window.heatMobile){
+      const heading=c.at('Unsubmitted');
+      const link=btn('History',openHistory,'mobile-history');
+      link.setAttribute('aria-label','Installation history');
+      c.place(link,262,heading.Y-12,98,42,heading);
+    }else tip(c,'26809:3','Installation history',openHistory);
     const backIcon=c.nodes.find(n=>n.name==='svg'&&n.Y<95);
-    if(backIcon)c.click(backIcon,()=>inspect('Installation','This is the entry screen for the installation preview.'),'Back',28);
+    if(backIcon?.element)c.click(backIcon,()=>inspect('Installation','This is the entry screen for the installation preview.'),'Back',28);
   }
   function overview(c){
     const rail=c.nodes.find(n=>n.name==='时间轴');
@@ -511,15 +530,27 @@
     }
     const trainingLabel=c.at('Indoor unit model');
     if(trainingLabel){c.update(trainingLabel,'Training authorisation code');trainingLabel.element.style.width='285px';}
-    value.username='Admin_howie';
-    const account=c.field(c.at('admin_howie'),'username','Username');
+    value.username=appAccount.username;
+    const account=c.field(c.coords.get('26804:370'),'username','SolaXCloud Username',{fullBox:true});
     account.readOnly=true;
     account.disabled=true;
-    for(const [t,k,l,type] of [['+49 151 2345 6789','phone','Contact phone','tel'],['SunVolt Energy GmbH','company','Company','text'],['installer@solax.eu','email','Email','email'],['**********','trainingCode','Training authorisation code','password']])c.field(c.at(t),k,l,{initial:'',type});
+    const fields = {
+      engineer:c.field(c.coords.get('26822:2318'),'engineer',personnelFields.engineer,{fullBox:true}),
+      phone:c.field(c.at('+49 151 2345 6789'),'phone',personnelFields.phone,{type:'tel',fullBox:true}),
+      company:c.field(c.at('SunVolt Energy GmbH'),'company',personnelFields.company,{fullBox:true})
+    };
+    Object.values(fields).forEach(input=>input.required=true);
+    c.field(c.at('installer@solax.eu'),'email','Email',{type:'email'});
+    c.field(c.at('**********'),'trainingCode','Training authorisation code',{type:'password'});
     ['Yes','No'].forEach(o=>c.radio(c.at(o),'training','Completed SolaX training?','Yes'));
     if(value.training!=='Yes')c.collapseAfter('26805:4176','26804:394');
     c.add('Completed',()=>{
-      if(!value.username?.trim()||!value.phone?.trim())return toast('Enter the username and contact phone');
+      for(const [key,input] of Object.entries(fields)){
+        if(!value[key]?.trim()){
+          input.focus();
+          return toast('Enter '+personnelFields[key]);
+        }
+      }
       complete(0);
     });
   }
@@ -602,7 +633,7 @@
       pictures.forEach((src,j)=>{
         const item=el('div'), img=el('img'),open=btn('',()=>photo(key,j)),remove=btn('×',()=>removePhoto(key,j));
         const suffix=j?' '+(j+1):'';open.setAttribute('aria-label','Preview '+key+suffix);remove.setAttribute('aria-label','Remove '+key+suffix);
-        img.src=src;img.alt='';open.append(img);item.append(open,remove);gallery.append(item);
+        img.src=window.heatAsset(src);img.alt='';open.append(img);item.append(open,remove);gallery.append(item);
       });
       const x=sample?.X??a.X+78,y=(sample?.Y??a.Y)-4;
       c.place(gallery,x,y,347-x,78,n);
@@ -659,7 +690,7 @@
         }
         if(result){
           const tag=el('img');tag.alt=result.status;
-          tag.src=result.status==='Pass'?'../assets/img-4b7b467a.svg':'../assets/img-7aa168d6.svg';
+          tag.src=window.heatAsset(result.status==='Pass'?'../assets/img-4b7b467a.svg':'../assets/img-7aa168d6.svg');
           Object.assign(tag.style,{position:'absolute',left:'12px',top:'14px',width:'16px',height:'16px'});
           n.parent.element.append(tag);
           n.element.style.left='36px';
@@ -691,8 +722,9 @@
     const {viewport,scale}=window.heatRenderer;
     const heading=ctx.at(next[0]).element;
     const firstRow=ctx.at(next.slice(1).find(name=>applicableCheck(name,value))).parent.element;
-    const top=document.querySelector('#top-layers .chrome-backing').getBoundingClientRect().bottom;
-    const bottom=document.querySelector('#bottom-layers .chrome-backing').getBoundingClientRect().top;
+    const bounds=viewport.getBoundingClientRect();
+    const top=document.querySelector('#top-layers .chrome-backing')?.getBoundingClientRect().bottom ?? bounds.top;
+    const bottom=document.querySelector('#bottom-layers .chrome-backing')?.getBoundingClientRect().top ?? bounds.bottom;
     const headingTop=heading.getBoundingClientRect().top;
     if(headingTop<top||firstRow.getBoundingClientRect().bottom>bottom){
       viewport.scrollBy({top:(headingTop-top)/scale-18,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -731,7 +763,7 @@
     for(const name of ['Pass','Issue found']){
       const n=c.at(name),row=n.parent;
       const selected=result===name;
-      row.element.querySelector('img').src=selected?'../assets/img-340a053f.svg':'../assets/img-ca2c8f5e.svg';
+      row.element.querySelector('img').src=window.heatAsset(selected?'../assets/img-340a053f.svg':'../assets/img-ca2c8f5e.svg');
       n.element.style.color=selected?'var(--ink)':'var(--secondary)';
       const control=c.hit(row.X,row.Y-7,row.w+3,32,name,()=>{
         if(result===name)return;
@@ -826,8 +858,8 @@
       const selected=activeChoice===label;
       // Swap the original Pixso frame and radio artwork together on the same row.
       const [background,radio]=row.children;
-      c.coords.get(background.id).element.querySelector('img').src=selected?'../assets/img-e65517a1.svg':'../assets/img-3c5d4039.svg';
-      c.coords.get(radio.id).element.querySelector('img').src=selected?'../assets/img-363d3c79.svg':'../assets/img-a1737176.svg';
+      c.coords.get(background.id).element.querySelector('img').src=window.heatAsset(selected?'../assets/img-e65517a1.svg':'../assets/img-3c5d4039.svg');
+      c.coords.get(radio.id).element.querySelector('img').src=window.heatAsset(selected?'../assets/img-363d3c79.svg':'../assets/img-a1737176.svg');
       row.element.querySelectorAll('.design-text').forEach((node,j)=>{
         node.style.color=j===0?(selected?'#141e3d':'rgba(20,30,61,.7)'):(selected?'rgba(20,30,61,.7)':'rgba(20,30,61,.4)');
       });
@@ -902,7 +934,8 @@
       }return;
     }
     bindTop(c,hubs[4]);
-    const replacement=[['STU1-C16R290',value.model],['SN：GSJDSABA3224',value.outSN||value.sn?('SN：'+(value.outSN||value.sn)):null],['Demo site (replace with actual address)',value.address],['2026-12-06',value.commissionDate],['Demo engineer',value.username],['SunVolt Energy GmbH',value.company]];
+    c.update(c.at('Company (optional)'),'Company');
+    const replacement=[['STU1-C16R290',value.model],['SN：GSJDSABA3224',value.outSN||value.sn?('SN：'+(value.outSN||value.sn)):null],['Demo site (replace with actual address)',value.address],['2026-12-06',value.commissionDate],['Demo engineer',value.engineer],['SunVolt Energy GmbH',value.company]];
     replacement.forEach(([t,v])=>{c.update(c.at(t),v||'—');});
     const stat=c.at('8/16 checks confirmed');
     if((activeKey||checks.size) && stat){const names=activeChecks(),n=names.filter(name=>checks.has(name)).length;c.update(stat,n+'/'+names.length+' checks confirmed');}
@@ -942,8 +975,10 @@
     P.sys,P.sysFilled,P.accessories,P.check,P.list,P.single,P.checked,
     P.info,P.passChoice,P.issueChoice,P.pass,P.issue,P.electrical,P.water,P.photos,P.review]);
   function notifyDemoState(){
-    if(!ctx||parent===window)return;
-    parent.postMessage({type:'review:demo-state',page:ctx.id,available:!modal&&demoPages.has(ctx.id)},'*');
+    if(!ctx)return;
+    const available=!modal&&demoPages.has(ctx.id);
+    window.heatMobile?.setDemoAction(available ? fillDemoPage : null);
+    if(parent!==window)parent.postMessage({type:'review:demo-state',page:ctx.id,available},'*');
   }
   function fillDemoPage(){
     if(!ctx||modal||!demoPages.has(ctx.id))return;
@@ -970,7 +1005,7 @@
         if(value.indoor==='Yes')fill({inModel:'STN1-C02',inSN:'DEMO-INDOOR-001'});
         break;
       case P.engineer:
-        fill({phone:'+49 151 2345 6789',company:'SunVolt Energy GmbH',email:'installer@solax.eu',training:'Yes'});
+        fill({engineer:value.username,phone:'+49 151 2345 6789',company:'SunVolt Energy GmbH',email:'installer@solax.eu',training:'Yes'});
         if(value.training==='Yes')fill({trainingCode:'DEMO-TRAIN-01'});
         break;
       case P.sys: case P.sysFilled:
@@ -1046,6 +1081,13 @@
     else if(c.id===P.review||c.id===P.follow||c.id===R.follow)summary(c);
     else if(c.id===P.finish)c.add('back',()=>{trail.length=0;go(P.sn,false);});
     c.adapt();
+    if(window.heatMobile){
+      window.heatMobile.mounted(c, {
+        isHome:c.id===P.sn, isFinish:c.id===P.finish,
+        isProgress:(window.heatRenderer.backdrop?.id || board.underlayId || c.id) in hubStage,
+        dismiss:()=>modal?close():dismissSource(), finishBack:()=>go(P.sn,false)
+      });
+    }
     notifyDemoState();
     const dialog=document.querySelector('.design-dialog');
     if(dialog){
@@ -1065,6 +1107,8 @@
     if(e.key==='Escape'&&dialog){e.preventDefault();if(modal)close();else dismissSource();}
     else if(e.key==='Tab'&&dialog){
     const controls=[...dialog.querySelectorAll('button,input,textarea,[tabindex="0"]')].filter(n=>n.tabIndex>=0&&!n.hidden&&!n.disabled&&n.getClientRects().length);
+    const demoButton=document.getElementById('mobile-demo-fill');
+    if(demoButton&&!demoButton.hidden)controls.push(demoButton);
     if(!controls.length)return;const first=controls[0],last=controls.at(-1);
     if(e.shiftKey&&(document.activeElement===first||!controls.includes(document.activeElement))){e.preventDefault();last.focus();}
     if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}

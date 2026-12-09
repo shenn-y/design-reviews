@@ -8,6 +8,7 @@
   const topLayers = document.getElementById('top-layers');
   const bottomLayers = document.getElementById('bottom-layers');
   const modalLayers = document.getElementById('modal-layers');
+  const mobile = window.heatMobile;
   const input = window.boards || {};
   const boards = new Map((Array.isArray(input) ? input : Object.values(input)).map(board => [board.id, board]));
   const px = n => typeof n === 'number' ? n + 'px' : n;
@@ -90,7 +91,9 @@
 
   function makeImage(node) {
     const img = document.createElement('img');
-    img.src = node.asset;
+    img.decoding = 'async';
+    if (node.name?.startsWith('热泵新品')) img.fetchPriority = 'high';
+    img.src = window.heatAsset(node.asset);
     img.alt = '';
     img.draggable = false;
     img.className = 'design-art';
@@ -159,7 +162,7 @@
     }
     if (node.t === 'TEXT') makeText(el, node);
     for (const child of node.children || []) {
-      if (child.visible !== false) el.append(makeNode(child, decorationOnly));
+      if (child.visible !== false && !mobile?.isHome(child)) el.append(makeNode(child, decorationOnly));
     }
     return el;
   }
@@ -196,12 +199,13 @@
 
   function resize() {
     if (!active) return;
-    scale = document.documentElement.clientWidth / active.w;
+    const frame = mobile ? root.parentElement : document.documentElement;
+    scale = frame.clientWidth / active.w;
     if (!(scale > 0)) return;
     // CSS zoom keeps text and vector paths sharp at the browser's output scale.
     root.style.zoom = scale;
     root.style.width = px(active.w);
-    root.style.height = px(document.documentElement.clientHeight / scale);
+    root.style.height = px(frame.clientHeight / scale);
   }
 
   // Pixso shows the same check sheet at several scroll positions. The two tall
@@ -284,6 +288,7 @@
     dialog.tabIndex = -1;
     const header = panel.children.find(n => n.name === '容器 3236' && n.y === 0);
     const footer = panel.children.find(n => ['bottom', '容器 44'].includes(n.name) && n.y + n.h >= panel.h - 1);
+    const trim = mobile && bottomSheet && (footer || panel.children.some(mobile.isHome)) ? mobile.bottomTrim : 0;
     const addSlot = (slot, top) => {
       slot.classList.add('design-dialog-slot');
       slot.dataset.originX = panel.x;
@@ -294,7 +299,7 @@
       scroll.className = 'design-dialog-scroll';
       const content = document.createElement('div');
       content.className = 'design-dialog-content';
-      Object.assign(scroll.style, {top: px(header.h), bottom: px(footer.h)});
+      Object.assign(scroll.style, {top: px(header.h), bottom: px(footer.h - trim)});
       content.style.height = px((panel.fullHeight || panel.h) - footer.h - header.h);
       addSlot(content, header.h);
       for (const item of panel.children) {
@@ -308,14 +313,15 @@
       for (const frame of [header, footer]) {
         const chrome = makeNode(frame);
         addSlot(chrome, frame.y);
-        if (frame === footer) Object.assign(chrome.style, {top: 'auto', bottom: '0'});
+        if (frame === footer) Object.assign(chrome.style, {top: 'auto', bottom: '0', height: px(footer.h - trim), overflow: 'hidden'});
         dialog.append(chrome);
       }
       modalLayers.append(shade, dialog);
       scroll.scrollTop = scrollTop ?? (board.checkResult !== undefined && board.id !== '26805:121' && !window.recordViews.checkTemplates.has(board.id) ? scroll.scrollHeight : 0);
     } else {
       addSlot(dialog, 0);
-      dialog.append(...panel.children.filter(n => n.visible !== false).map(n => makeNode(n)));
+      if (trim) dialog.style.height = px(panel.h - trim);
+      dialog.append(...panel.children.filter(n => n.visible !== false && !mobile?.isHome(n)).map(n => makeNode(n)));
       modalLayers.append(shade, dialog);
     }
     // Pixso exports the header as a title group, or as one standalone text layer.
@@ -371,8 +377,9 @@
     for (const node of board.children) {
       if (node === overlay?.scrim) break;
       if (node.visible === false) continue;
-      const el = makeNode(node);
       const location = pin(node, board);
+      if (mobile && (location === 'top' || mobile.isHome(node))) continue;
+      const el = makeNode(node);
       if (location === 'background') {
         backgroundLayers.append(el);
       } else if (location === 'top') {
@@ -415,6 +422,7 @@
     render(event.data.page);
   });
   window.addEventListener('resize', resize);
+  if (mobile) new ResizeObserver(resize).observe(root.parentElement);
   document.addEventListener('pointerdown', () => document.documentElement.classList.remove('keyboard-focus'), true);
   document.addEventListener('keydown', event => {
     if (event.key === 'Tab') document.documentElement.classList.add('keyboard-focus');

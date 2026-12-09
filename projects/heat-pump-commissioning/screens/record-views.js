@@ -15,7 +15,7 @@
     const fields = {
       sn:sampleSN, outSN:sampleSN, model:'STU1-C16R290', address:'Replace with the actual installation address',
       installDate:'2026/10/01', commissionDate:'2026/11/01', indoor:'Yes', inModel:'STU1-C16R290', inSN:'DEMO-INDOOR-001',
-      username:'Admin_howie', phone:'+49 151 2345 6789', company:'SunVolt Energy GmbH', email:'installer@solax.eu',
+      username:'Admin_howie', engineer:'Admin_howie', phone:'+49 151 2345 6789', company:'SunVolt Energy GmbH', email:'installer@solax.eu',
       reviewNotes:'External Circulation Pump、Room Thermostat、External Heat Source、Smart Grid SignalExternal Circulation Pump、Room Thermostat、External Heat Source、Smart Grid Signal',
       training:'Yes', trainingCode:'**********', zones:'2 zones', emitter1:'Underfloor', emitter2:'Radiators',
       tank:'Yes', tankVolume:'100', cylinder:'Yes', phase:'Single-phase', wireSize:'100', breaker:'40', rcd:'Type B',
@@ -83,7 +83,9 @@
     const gallery=node('div','record-pictures');
     images.forEach((src,i)=>{
       const b=button('record-thumb',label+' photo '+(i+1),()=>preview(label,src));
-      const image=node('img');image.src=src;image.alt='';b.append(image);gallery.append(b);
+      const image=node('img');
+      if(window.heatMobile){image.loading='lazy';image.decoding='async';}
+      image.src=window.heatAsset(src);image.alt='';b.append(image);gallery.append(b);
     });
     host.append(gallery);
   }
@@ -134,7 +136,7 @@
       part('Identify the equipment');field('Outdoor unit model',f.model);field('Outdoor unit SN',f.outSN||api.record.sn,{help:()=>api.nameplate(false)});field('Indoor unit included?',f.indoor);
       if(f.indoor==='Yes'){field('Indoor unit model',f.inModel);field('Indoor unit SN',f.inSN,{help:()=>api.nameplate(true)});}
       part('Commissioning Engineer');
-      for(const [label,key] of [['Username','username'],['Contact phone','phone'],['Company','company'],['Email','email'],['Completed SolaX training?','training']])field(label,f[key]);
+      for(const [label,key] of [['SolaXCloud Username','username'],['Commissioning Engineer','engineer'],['Contact phone','phone'],['Company','company'],['Email','email'],['Completed SolaX training?','training']])field(label,f[key]);
       if(f.training==='Yes')field('Training authorisation code',f.trainingCode?'**********':'');
     }else if(kind==='system'){
       part('System Functions');field('What does this system provide?',selected(f,['Heating','Cooling','Domestic hot water']));
@@ -179,7 +181,7 @@
     }
   }
   function historyPage(host,api) {
-    const form=node('label','record-search'),icon=node('img');icon.src='../assets/history-search.svg';icon.alt='';
+    const form=node('label','record-search'),icon=node('img');icon.src=window.heatAsset('../assets/history-search.svg');icon.alt='';
     const input=node('input');input.type='search';input.inputMode='none';input.autocomplete='off';input.placeholder='Search device name/SN';input.setAttribute('aria-label',input.placeholder);input.value=api.query;
     form.append(icon,input);const list=node('div','record-list');host.append(form,list);
     function filter(){
@@ -209,7 +211,7 @@
     if(kind==='qr'){
       for(const [name,model,file] of [['Monoblock','Eg. Alture','../assets/nameplate-outdoor-4x.png'],['Split System','Eg. Solax Thermal R290','../assets/nameplate-indoor-4x.png']]){
         const card=node('article','qr-model'),title=node('h3','',name+' '),img=node('img');
-        title.append(node('span','','('+model+')'));img.src=file;img.alt=name+' serial-number nameplate';
+        title.append(node('span','','('+model+')'));img.src=window.heatAsset(file);img.alt=name+' serial-number nameplate';
         card.append(title,img,node('p','','Look for “SN” or “Serial No.” on the rear nameplate. Its location may vary by model.'));body.append(card);
       }
     }else{

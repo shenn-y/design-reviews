@@ -8,13 +8,13 @@
 .record-label { display:flex; align-items:center; gap:4px; font:500 14px/17px Inter,sans-serif; color:rgba(20,30,61,.5); }
 .record-value { margin-top:8px; font:400 var(--record-value-size)/20px Inter,sans-serif; overflow-wrap:anywhere; white-space:pre-wrap; }
 .record-value:empty::after { content:'—'; }
-.record-help { width:16px; height:16px; border:0; background:transparent url('../assets/img-94500319.svg') center/16px no-repeat; padding:0; }
+.record-help { width:16px; height:16px; border:0; background:transparent var(--img-94500319,url('../assets/img-94500319.svg')) center/16px no-repeat; padding:0; }
 .record-section-title .record-help { margin-left:4px; vertical-align:middle; }
 .record-group-link { display:flex; justify-content:space-between; align-items:center; min-height:59px; width:100%; text-align:left; padding-right:20px; font:500 16px/20px Inter,sans-serif; }
 .record-review { display:flex; flex-direction:column; gap:8px; }
 .record-review-checks { display:flex; flex-direction:column; align-items:stretch; gap:4px; width:100%; min-height:72px; padding:18px 12px 15px; text-align:left; color:#141e3d; background:#fff; border:0; border-radius:10px; }
 .record-review-heading { display:flex; align-items:center; justify-content:space-between; padding-right:2px; font:500 16px/19px Inter,sans-serif; }
-.record-review-heading::after { content:''; width:16px; height:16px; background:url('../assets/img-4bec683c.svg') center/contain no-repeat; }
+.record-review-heading::after { content:''; width:16px; height:16px; background:var(--img-4bec683c,url('../assets/img-4bec683c.svg')) center/contain no-repeat; }
 .record-review-count { color:rgba(20,30,61,.5); font:400 12px/15px Inter,sans-serif; }
 .record-review-count > span { color:#141e3d; }
 .record-review .record-row { min-height:160px; }
